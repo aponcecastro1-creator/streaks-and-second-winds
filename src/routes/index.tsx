@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Check, Minus, Moon, Scale, Target } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { InstallAppButton } from "@/components/InstallAppButton";
 import { Logo } from "@/components/Logo";
 import { PhaseBadge } from "@/components/habit/PhaseBadge";
 import { TugTrack } from "@/components/habit/TugTrack";
@@ -45,9 +46,12 @@ function Landing() {
       <div className="bg-glow">
         <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Logo />
-          <Button asChild variant={signedIn ? "progress" : "ghost"} size="sm">
-            <Link to={ctaTo}>{signedIn ? "Mis hábitos" : "Entrar"}</Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <InstallAppButton />
+            <Button asChild variant={signedIn ? "progress" : "ghost"} size="sm">
+              <Link to={ctaTo}>{signedIn ? "Mis hábitos" : "Entrar"}</Link>
+            </Button>
+          </div>
         </header>
 
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pt-20">
