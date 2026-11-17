@@ -14,7 +14,77 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      habit_checks: {
+        Row: {
+          check_date: string
+          created_at: string
+          habit_id: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          check_date: string
+          created_at?: string
+          habit_id: string
+          id?: string
+          user_id?: string
+        }
+        Update: {
+          check_date?: string
+          created_at?: string
+          habit_id?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "habit_checks_habit_id_fkey"
+            columns: ["habit_id"]
+            isOneToOne: false
+            referencedRelation: "habits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      habits: {
+        Row: {
+          consequences: string | null
+          counterpart_label: string
+          created_at: string
+          goal_days: number
+          icon: string
+          id: string
+          identity_label: string
+          name: string
+          start_date: string
+          user_id: string
+        }
+        Insert: {
+          consequences?: string | null
+          counterpart_label: string
+          created_at?: string
+          goal_days?: number
+          icon?: string
+          id?: string
+          identity_label: string
+          name: string
+          start_date?: string
+          user_id?: string
+        }
+        Update: {
+          consequences?: string | null
+          counterpart_label?: string
+          created_at?: string
+          goal_days?: number
+          icon?: string
+          id?: string
+          identity_label?: string
+          name?: string
+          start_date?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
