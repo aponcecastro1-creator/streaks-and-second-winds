@@ -1,23 +1,163 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, Check, Minus, Moon, Scale, Target } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Logo } from "@/components/Logo";
+import { PhaseBadge } from "@/components/habit/PhaseBadge";
+import { TugTrack } from "@/components/habit/TugTrack";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { clampValue, describePhase, getPhase } from "@/lib/habit-engine";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Contrapeso — Hábitos que avanzan o retroceden" },
+      {
+        name: "description",
+        content:
+          "Hábitos gamificados: cada día marcado te acerca a tu meta, cada día olvidado te acerca a tu contraparte.",
+      },
+      { property: "og:title", content: "Contrapeso — Hábitos que avanzan o retroceden" },
+      {
+        property: "og:description",
+        content: "Cada día marcado te acerca a tu meta; cada día olvidado, a tu contraparte.",
+      },
+    ],
+  }),
+  component: Landing,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+const DEMO_GOAL = 64;
+
+function Landing() {
+  const [signedIn, setSignedIn] = useState(false);
+  const [value, setValue] = useState(12);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+  }, []);
+
+  const phase = getPhase(value, DEMO_GOAL);
+  const ctaTo = signedIn ? "/habitos" : "/auth";
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen bg-grid">
+      <div className="bg-glow">
+        <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <Logo />
+          <Button asChild variant={signedIn ? "progress" : "ghost"} size="sm">
+            <Link to={ctaTo}>{signedIn ? "Mis hábitos" : "Entrar"}</Link>
+          </Button>
+        </header>
+
+        <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pt-20">
+          <div className="mx-auto max-w-3xl text-center animate-rise">
+            <p className="inline-flex items-center gap-2 rounded-full border bg-card/60 px-3 py-1 font-mono text-xs uppercase tracking-widest text-muted-foreground">
+              <Scale className="h-3.5 w-3.5 text-midpoint" /> Hábitos con consecuencias
+            </p>
+            <h1 className="mt-6 text-5xl font-extrabold leading-[1.02] sm:text-7xl">
+              Cada día inclina
+              <br />
+              <span className="text-gradient-balance">la balanza.</span>
+            </h1>
+            <p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground">
+              Marca tu hábito y avanzas hacia quien quieres ser. Olvídalo un día y retrocedes, solo, hacia tu
+              contraparte.
+            </p>
+            <div className="mt-8 flex justify-center">
+              <Button asChild variant="hero" size="xl">
+                <Link to={ctaTo}>
+                  {signedIn ? "Ir a mis hábitos" : "Crear mi primera balanza"} <ArrowRight />
+                </Link>
+              </Button>
+            </div>
+          </div>
+
+          {/* Interactive demo */}
+          <div className="mx-auto mt-16 max-w-3xl animate-rise rounded-3xl border bg-card p-6 shadow-card sm:p-8" style={{ animationDelay: "150ms" }}>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Pruébalo</p>
+                <h2 className="text-xl font-bold">Practicar guitarra · meta de 64 días</h2>
+              </div>
+              <PhaseBadge phase={phase} />
+            </div>
+            <TugTrack
+              value={value}
+              goal={DEMO_GOAL}
+              identityLabel="Saber tocar un instrumento"
+              counterpartLabel="Sin talento musical"
+              size="lg"
+            />
+            <p className="mt-4 min-h-10 text-center text-sm text-muted-foreground">
+              {describePhase(phase.key, "Saber tocar un instrumento", "Sin talento musical")}
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Button variant="progress" onClick={() => setValue((v) => clampValue(v + 1, DEMO_GOAL))}>
+                <Check /> Marcar día
+              </Button>
+              <Button variant="regress" onClick={() => setValue((v) => clampValue(v - 1, DEMO_GOAL))}>
+                <Moon /> Pasa un día
+              </Button>
+              <Button variant="outline" onClick={() => setValue((v) => clampValue(v + 7, DEMO_GOAL))}>
+                +1 semana constante
+              </Button>
+              <Button variant="outline" onClick={() => setValue((v) => clampValue(v - 7, DEMO_GOAL))}>
+                1 semana abandonado
+              </Button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
+        <div className="grid gap-4 md:grid-cols-3">
+          <Rule
+            icon={<Check className="h-5 w-5" />}
+            tone="progress"
+            title="Marcas, avanzas"
+            text="Cada día que marcas el hábito suma +1 y te acerca a la persona que quieres ser."
+          />
+          <Rule
+            icon={<Minus className="h-5 w-5" />}
+            tone="regress"
+            title="Olvidas, retrocedes"
+            text="Si termina el día sin marcar, el hábito resta −1 automáticamente. Sin excusas."
+          />
+          <Rule
+            icon={<Target className="h-5 w-5" />}
+            tone="midpoint"
+            title="Dos destinos"
+            text="Llega a la meta y el hábito queda establecido. Abandónalo y llegarás a su contraparte."
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Rule({
+  icon,
+  title,
+  text,
+  tone,
+}: {
+  icon: ReactNode;
+  title: string;
+  text: string;
+  tone: "progress" | "regress" | "midpoint";
+}) {
+  const toneClass =
+    tone === "progress"
+      ? "bg-progress/10 text-progress border-progress/30"
+      : tone === "regress"
+        ? "bg-regress/10 text-regress border-regress/30"
+        : "bg-midpoint/10 text-midpoint border-midpoint/30";
+  return (
+    <div className="rounded-2xl border bg-card p-6">
+      <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${toneClass}`}>{icon}</div>
+      <h3 className="mt-4 text-lg font-bold">{title}</h3>
+      <p className="mt-1.5 text-sm text-muted-foreground">{text}</p>
     </div>
   );
 }

@@ -1,0 +1,138 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Clock, Plus, Scale } from "lucide-react";
+import { useMemo } from "react";
+import { HabitCard } from "@/components/habit/HabitCard";
+import { HabitFormDialog } from "@/components/habit/HabitFormDialog";
+import { TugTrack } from "@/components/habit/TugTrack";
+import { Button } from "@/components/ui/button";
+import { computeHabitState } from "@/lib/habit-engine";
+import { habitsQueryOptions } from "@/lib/habits-api";
+import { useToday } from "@/lib/use-today";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_authenticated/habitos/")({
+  loader: ({ context }) => context.queryClient.ensureQueryData(habitsQueryOptions()),
+  head: () => ({
+    meta: [
+      { title: "Mis hábitos — Contrapeso" },
+      { name: "description", content: "Marca tus hábitos de hoy y mira hacia dónde se inclina cada balanza." },
+      { property: "og:title", content: "Mis hábitos — Contrapeso" },
+      { property: "og:description", content: "Marca tus hábitos de hoy y mira hacia dónde se inclina cada balanza." },
+    ],
+  }),
+  pendingComponent: () => (
+    <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <div className="h-40 animate-pulse rounded-2xl bg-card" />
+    </main>
+  ),
+  component: HabitsPage,
+});
+
+function HabitsPage() {
+  const { data: habits } = useSuspenseQuery(habitsQueryOptions());
+  const { today, hoursLeft, minutesLeft } = useToday();
+  const navigate = useNavigate();
+
+  const summary = useMemo(() => {
+    const states = habits.map((h) =>
+      computeHabitState({
+        startDate: h.start_date,
+        goalDays: h.goal_days,
+        checkDates: h.habit_checks.map((c) => c.check_date),
+        today,
+      }),
+    );
+    return {
+      done: states.filter((s) => s.checkedToday).length,
+      pending: states.filter((s) => !s.checkedToday).length,
+      bestStreak: Math.max(0, ...states.map((s) => s.bestStreak)),
+      established: states.filter((s) => s.phase.key === "established").length,
+    };
+  }, [habits, today]);
+
+  const newHabitButton = (
+    <Button variant="hero" size="lg">
+      <Plus /> Nuevo hábito
+    </Button>
+  );
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 pb-24 pt-10 sm:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Hoy</p>
+          <h1 className="mt-1 text-4xl font-extrabold sm:text-5xl">Tus balanzas</h1>
+        </div>
+        <HabitFormDialog
+          trigger={newHabitButton}
+          onCreated={(id) => navigate({ to: "/habitos/$habitId", params: { habitId: id } })}
+        />
+      </div>
+
+      {habits.length > 0 && (
+        <div className="mt-8 grid gap-3 sm:grid-cols-3">
+          <div
+            className={cn(
+              "rounded-2xl border p-4 sm:col-span-1",
+              summary.pending > 0 ? "border-midpoint/40 bg-midpoint/5" : "border-progress/40 bg-progress/5",
+            )}
+          >
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Clock className="h-4 w-4" /> Quedan {hoursLeft} h {minutesLeft} min
+            </div>
+            <p className="mt-1 text-sm">
+              {summary.pending > 0 ? (
+                <>
+                  <span className="font-semibold text-midpoint">{summary.pending} sin marcar.</span> A medianoche
+                  retrocederán un día.
+                </>
+              ) : (
+                <span className="font-semibold text-progress">¡Todo marcado hoy! La balanza está a tu favor.</span>
+              )}
+            </p>
+          </div>
+          <Stat label="Marcados hoy" value={`${summary.done}/${habits.length}`} />
+          <Stat label="Mejor racha" value={`${summary.bestStreak} días`} />
+        </div>
+      )}
+
+      {habits.length === 0 ? (
+        <div className="mt-10 rounded-3xl border border-dashed bg-card/50 p-8 text-center sm:p-12">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-midpoint/10 text-midpoint">
+            <Scale className="h-7 w-7" />
+          </div>
+          <h2 className="mt-5 text-2xl font-bold">Crea tu primera balanza</h2>
+          <p className="mx-auto mt-2 max-w-md text-muted-foreground">
+            Por ejemplo: 64 días practicando guitarra para saber tocar un instrumento… o 64 días sin practicar para
+            convertirte en alguien sin talento musical.
+          </p>
+          <div className="mx-auto mt-8 max-w-lg rounded-2xl border bg-card p-5 text-left">
+            <TugTrack value={0} goal={64} identityLabel="Saber tocar un instrumento" counterpartLabel="Sin talento musical" pending />
+          </div>
+          <div className="mt-8">
+            <HabitFormDialog
+              trigger={newHabitButton}
+              onCreated={(id) => navigate({ to: "/habitos/$habitId", params: { habitId: id } })}
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="mt-8 grid gap-4 lg:grid-cols-2">
+          {habits.map((h, i) => (
+            <HabitCard key={h.id} habit={h} today={today} index={i} />
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border bg-card p-4">
+      <div className="text-sm text-muted-foreground">{label}</div>
+      <div className="mt-1 font-mono text-2xl font-bold">{value}</div>
+    </div>
+  );
+}

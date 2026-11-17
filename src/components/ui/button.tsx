@@ -16,11 +16,21 @@ const buttonVariants = cva(
         secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
+        hero: "bg-primary font-semibold text-primary-foreground shadow-glow-progress hover:brightness-110 active:scale-[0.98] transition-all",
+        progress:
+          "border border-progress/40 bg-progress/10 font-semibold text-progress hover:bg-progress/20 active:scale-[0.97] transition-all",
+        "progress-done":
+          "bg-progress font-semibold text-progress-foreground shadow-glow-progress hover:brightness-105 active:scale-[0.97] transition-all",
+        regress:
+          "border border-regress/40 bg-regress/10 font-semibold text-regress hover:bg-regress/20 active:scale-[0.97] transition-all",
+        google:
+          "border border-google-border bg-google text-google-foreground font-medium hover:brightness-125",
       },
       size: {
         default: "h-9 px-4 py-2",
         sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-10 rounded-md px-8",
+        lg: "h-11 rounded-lg px-6 text-base",
+        xl: "h-14 rounded-xl px-8 text-base",
         icon: "h-9 w-9",
       },
     },
