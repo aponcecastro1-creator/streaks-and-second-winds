@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Habit progress is derived, never stored: `src/lib/habit-engine.ts` recomputes the balance from `start_date` + check-in dates on every read (marked day +1, past unmarked day −1, clamped to ±goal), so no scheduled job is needed for the automatic regression.
+- Dates are the user's local calendar day (`YYYY-MM-DD`), computed in the browser; habit pages live under `_authenticated` (client-only) for that reason.
+- Habit data is read/written from the browser client with owner-scoped RLS; there are no server functions for habits.
