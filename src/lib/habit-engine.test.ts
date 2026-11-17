@@ -48,7 +48,7 @@ describe("habit engine", () => {
       const d = new Date(Date.UTC(2026, 0, 1 + i));
       return d.toISOString().slice(0, 10);
     });
-    const s = computeHabitState({ startDate: start, goalDays: 64, checkDates: dates, today: dates[69] });
+    const s = computeHabitState({ startDate: start, goalDays: 64, checkDates: dates, today: dates[69]! });
     expect(s.value).toBe(64);
     expect(s.phase.key).toBe("established");
   });

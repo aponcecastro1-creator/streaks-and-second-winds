@@ -14,7 +14,7 @@ const MS_DAY = 86_400_000;
 export type ISODate = string; // YYYY-MM-DD
 
 export function parseISODate(iso: ISODate): number {
-  const [y, m, d] = iso.split("-").map(Number);
+  const [y = 1970, m = 1, d = 1] = iso.split("-").map(Number);
   return Date.UTC(y, m - 1, d);
 }
 
@@ -182,14 +182,14 @@ export function computeHabitState({ startDate, goalDays, checkDates, today }: Ha
   // Current streak: consecutive checked days ending today (or yesterday while today is pending).
   let currentStreak = 0;
   for (let i = points.length - 1; i >= 0; i--) {
-    const p = points[i];
+    const p = points[i]!;
     if (p.status === "pending") continue;
     if (p.status === "checked") currentStreak++;
     else break;
   }
 
   const weekAgoIndex = points.length - 8;
-  const weekBase = weekAgoIndex >= 0 ? points[weekAgoIndex].value : 0;
+  const weekBase = weekAgoIndex >= 0 ? points[weekAgoIndex]!.value : 0;
   const weekDelta = value - weekBase;
 
   // Continue: marking today (if pending) counts as the first of the needed days.

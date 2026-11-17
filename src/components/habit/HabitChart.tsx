@@ -33,7 +33,7 @@ export function HabitChart({ state, today, identityLabel, counterpartLabel }: Pr
   const data = useMemo<Row[]>(() => {
     const rows: Row[] = state.points.map((p) => ({ date: p.date, value: p.value }));
     if (rows.length === 0) rows.push({ date: today, value: 0 });
-    const last = rows[rows.length - 1];
+    const last = rows[rows.length - 1]!;
     last.continue = value;
     last.abandon = value;
     const horizon = Math.min(2 * goal, Math.max(goal - value, value + goal));
@@ -114,7 +114,7 @@ export function HabitChart({ state, today, identityLabel, counterpartLabel }: Pr
             cursor={{ stroke: "var(--border)" }}
             content={({ active, payload, label }) => {
               if (!active || !payload?.length) return null;
-              const row = payload[0].payload as Row;
+              const row = payload[0]!.payload as Row;
               return (
                 <div className="rounded-lg border bg-popover px-3 py-2 text-xs shadow-card">
                   <div className="mb-1 font-semibold">{formatDay(String(label))}</div>
