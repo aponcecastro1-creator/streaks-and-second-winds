@@ -3,6 +3,7 @@ import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { InstallAppButton } from "./InstallAppButton";
 import { Logo } from "./Logo";
 
 export function AppHeader() {
@@ -22,6 +23,7 @@ export function AppHeader() {
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
         <Logo />
         <nav className="flex items-center gap-1 sm:gap-3">
+          <InstallAppButton />
           <Link
             to="/habitos"
             className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
