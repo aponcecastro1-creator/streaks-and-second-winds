@@ -93,7 +93,7 @@ function HabitsPage() {
             </p>
           </div>
           <Stat label="Marcados hoy" value={`${summary.done}/${habits.length}`} />
-          <Stat label="Mejor racha" value={`${summary.bestStreak} días`} />
+          <Stat label="Mejor racha" value={summary.bestStreak === 1 ? "1 día" : `${summary.bestStreak} días`} />
         </div>
       )}
 
