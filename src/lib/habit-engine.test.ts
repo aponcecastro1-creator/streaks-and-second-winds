@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { computeHabitState, getPhase, projectFutures } from "./habit-engine";
+
+const start = "2026-01-01";
+
+describe("habit engine", () => {
+  it("starts at the midpoint (0)", () => {
+    const s = computeHabitState({ startDate: start, goalDays: 64, checkDates: [], today: start });
+    expect(s.value).toBe(0);
+    expect(s.phase.key).toBe("midpoint");
+  });
+
+  it("marking a day manually adds +1", () => {
+    const s = computeHabitState({
+      startDate: start,
+      goalDays: 64,
+      checkDates: ["2026-01-01", "2026-01-02", "2026-01-03"],
+      today: "2026-01-03",
+    });
+    expect(s.value).toBe(3);
+  });
+
+  it("a past day without marking subtracts 1 automatically", () => {
+    const s = computeHabitState({
+      startDate: start,
+      goalDays: 64,
+      checkDates: ["2026-01-01", "2026-01-02"],
+      today: "2026-01-05",
+    });
+    // +1 +1 -1 -1, today pending
+    expect(s.value).toBe(0);
+    expect(s.missedDays).toBe(2);
+  });
+
+  it("today unmarked is not penalized until the day ends", () => {
+    const s = computeHabitState({
+      startDate: start,
+      goalDays: 64,
+      checkDates: ["2026-01-01"],
+      today: "2026-01-02",
+    });
+    expect(s.value).toBe(1);
+    expect(s.points.at(-1)?.status).toBe("pending");
+  });
+
+  it("reaching the goal of 64 days establishes the habit and never exceeds it", () => {
+    const dates = Array.from({ length: 70 }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 0, 1 + i));
+      return d.toISOString().slice(0, 10);
+    });
+    const s = computeHabitState({ startDate: start, goalDays: 64, checkDates: dates, today: dates[69] });
+    expect(s.value).toBe(64);
+    expect(s.phase.key).toBe("established");
+  });
+
+  it("abandoning for goal days reaches the counterpart and stops there", () => {
+    const s = computeHabitState({ startDate: start, goalDays: 10, checkDates: [], today: "2026-01-20" });
+    expect(s.value).toBe(-10);
+    expect(s.phase.key).toBe("lost");
+  });
+
+  it("projects days to midpoint and counterpart if abandoned", () => {
+    const s = computeHabitState({
+      startDate: start,
+      goalDays: 64,
+      checkDates: ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04", "2026-01-05"],
+      today: "2026-01-05",
+    });
+    expect(s.daysToMidpointIfAbandoned).toBe(5);
+    expect(s.daysToCounterpartIfAbandoned).toBe(69);
+    expect(s.daysToIdentity).toBe(59);
+    const f = projectFutures(s, "2026-01-05");
+    expect(f.at(-1)?.abandon).toBe(-64);
+  });
+
+  it("half the goal marks the consolidating phase", () => {
+    expect(getPhase(32, 64).key).toBe("consolidating");
+    expect(getPhase(-32, 64).key).toBe("fading");
+  });
+});
