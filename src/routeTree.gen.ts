@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AuthenticatedInsigniasRouteImport } from './routes/_authenticated/insignias'
 import { Route as AuthenticatedHabitosIndexRouteImport } from './routes/_authenticated/habitos.index'
 import { Route as AuthenticatedHabitosHabitIdRouteImport } from './routes/_authenticated/habitos.$habitId'
 
@@ -29,6 +30,11 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedInsigniasRoute = AuthenticatedInsigniasRouteImport.update({
+  id: '/insignias',
+  path: '/insignias',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHabitosIndexRoute =
   AuthenticatedHabitosIndexRouteImport.update({
     id: '/habitos/',
@@ -45,12 +51,14 @@ const AuthenticatedHabitosHabitIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/insignias': typeof AuthenticatedInsigniasRoute
   '/habitos/$habitId': typeof AuthenticatedHabitosHabitIdRoute
   '/habitos/': typeof AuthenticatedHabitosIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/insignias': typeof AuthenticatedInsigniasRoute
   '/habitos/$habitId': typeof AuthenticatedHabitosHabitIdRoute
   '/habitos': typeof AuthenticatedHabitosIndexRoute
 }
@@ -59,19 +67,21 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_authenticated/insignias': typeof AuthenticatedInsigniasRoute
   '/_authenticated/habitos/$habitId': typeof AuthenticatedHabitosHabitIdRoute
   '/_authenticated/habitos/': typeof AuthenticatedHabitosIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/habitos/$habitId' | '/habitos/'
+  fullPaths: '/' | '/auth' | '/insignias' | '/habitos/$habitId' | '/habitos/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/habitos/$habitId' | '/habitos'
+  to: '/' | '/auth' | '/insignias' | '/habitos/$habitId' | '/habitos'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/_authenticated/insignias'
     | '/_authenticated/habitos/$habitId'
     | '/_authenticated/habitos/'
   fileRoutesById: FileRoutesById
@@ -105,6 +115,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/insignias': {
+      id: '/_authenticated/insignias'
+      path: '/insignias'
+      fullPath: '/insignias'
+      preLoaderRoute: typeof AuthenticatedInsigniasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/habitos/': {
       id: '/_authenticated/habitos/'
       path: '/habitos'
@@ -123,11 +140,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedInsigniasRoute: typeof AuthenticatedInsigniasRoute
   AuthenticatedHabitosHabitIdRoute: typeof AuthenticatedHabitosHabitIdRoute
   AuthenticatedHabitosIndexRoute: typeof AuthenticatedHabitosIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedInsigniasRoute: AuthenticatedInsigniasRoute,
   AuthenticatedHabitosHabitIdRoute: AuthenticatedHabitosHabitIdRoute,
   AuthenticatedHabitosIndexRoute: AuthenticatedHabitosIndexRoute,
 }

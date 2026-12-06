@@ -32,6 +32,13 @@ export function AppHeader() {
           >
             Mis hábitos
           </Link>
+          <Link
+            to="/insignias"
+            className="shrink-0 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:px-3 sm:text-sm"
+            activeProps={{ className: "text-foreground" }}
+          >
+            Insignias
+          </Link>
           <span className="hidden max-w-48 truncate text-xs text-muted-foreground md:inline">{user.email}</span>
           <Button variant="ghost" size="sm" onClick={signOut} aria-label="Cerrar sesión" className="shrink-0 px-2 sm:px-3">
             <LogOut />
