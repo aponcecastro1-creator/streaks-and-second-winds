@@ -101,7 +101,7 @@ function HabitDetail() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-5xl overflow-x-hidden px-4 pb-24 pt-8 sm:px-6">
+    <main className="mx-auto w-full max-w-5xl overflow-x-clip px-4 pb-24 pt-8 sm:px-6">
       <Link
         to="/habitos"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"

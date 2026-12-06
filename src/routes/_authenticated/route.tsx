@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   return (
-    <div className="min-h-screen overflow-x-hidden bg-glow">
+    <div className="min-h-screen overflow-x-clip bg-glow">
       <AppHeader />
       <Outlet />
     </div>

@@ -108,7 +108,7 @@ function HabitsPage() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-5xl overflow-x-hidden px-4 pb-24 pt-8 sm:px-6 sm:pt-10">
+    <main className="mx-auto w-full max-w-5xl overflow-x-clip px-4 pb-24 pt-8 sm:px-6 sm:pt-10">
       <div className="flex flex-col items-stretch gap-4 min-[420px]:flex-row min-[420px]:items-end min-[420px]:justify-between">
         <div className="min-w-0">
           <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Hoy</p>

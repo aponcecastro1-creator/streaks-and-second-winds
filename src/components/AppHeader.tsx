@@ -6,6 +6,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { InstallAppButton } from "./InstallAppButton";
 import { Logo } from "./Logo";
 
+const navItem =
+  "inline-flex min-h-9 shrink-0 touch-manipulation items-center justify-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-sm";
+
+const navItemActive = "bg-background text-foreground shadow-sm ring-1 ring-border";
+const navItemInactive = "text-muted-foreground hover:text-foreground";
+
 export function AppHeader() {
   const { user } = useRouteContext({ from: "/_authenticated" });
   const queryClient = useQueryClient();
@@ -20,27 +26,38 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-md">
-      <div className="mx-auto grid h-16 max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 sm:flex sm:justify-between sm:gap-4 sm:px-6">
-        <Logo />
-        <nav className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-3">
+      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
+        <Logo compactOnMobile />
+        <nav className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-3" aria-label="Secciones">
+          <div className="flex items-center gap-1 rounded-full border border-border/70 bg-muted/50 p-1">
+            <Link
+              to="/habitos"
+              className={navItem}
+              activeProps={{ className: navItemActive }}
+              inactiveProps={{ className: navItemInactive }}
+            >
+              Mis hábitos
+            </Link>
+            <Link
+              to="/insignias"
+              className={navItem}
+              activeProps={{ className: navItemActive }}
+              inactiveProps={{ className: navItemInactive }}
+            >
+              Mis Insignias
+            </Link>
+          </div>
           <InstallAppButton />
-          <Link
-            to="/habitos"
-            className="shrink-0 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:px-3 sm:text-sm"
-            activeProps={{ className: "text-foreground" }}
-            activeOptions={{ exact: true }}
+          <span className="hidden max-w-48 truncate text-xs text-muted-foreground md:inline">
+            {user.email}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={signOut}
+            aria-label="Cerrar sesión"
+            className="shrink-0 px-2 sm:px-3"
           >
-            Mis hábitos
-          </Link>
-          <Link
-            to="/insignias"
-            className="shrink-0 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:px-3 sm:text-sm"
-            activeProps={{ className: "text-foreground" }}
-          >
-            Insignias
-          </Link>
-          <span className="hidden max-w-48 truncate text-xs text-muted-foreground md:inline">{user.email}</span>
-          <Button variant="ghost" size="sm" onClick={signOut} aria-label="Cerrar sesión" className="shrink-0 px-2 sm:px-3">
             <LogOut />
             <span className="hidden sm:inline">Salir</span>
           </Button>

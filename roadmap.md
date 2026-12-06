@@ -16,3 +16,6 @@
 - [x] Contar días consecutivos en la cima sin cambiar el balance ni las insignias.
 - [x] Reconocer hábitos establecidos en ambas vistas y añadir filtros Todos, En camino y Establecidos.
 - [x] Verificar mantenimiento, filtros y controles diarios en móvil y escritorio.
+- [x] Mantener la barra superior visible al desplazarse hacia abajo.
+- [x] Convertir "Mis hábitos" y "Mis Insignias" en botones separados dentro de una píldora.
+- [x] Verificar barra fija, botones y ausencia de desbordamiento en móvil.
