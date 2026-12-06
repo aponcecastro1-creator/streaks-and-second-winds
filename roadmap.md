@@ -10,3 +10,6 @@
 - [x] Verificar interacción, catálogo y arranque en la app.
 - [x] Sustituir los diez símbolos de insignias por medallones SVG ilustrados con materiales por rango.
 - [x] Verificar insignias desbloqueadas y bloqueadas en escritorio y móvil sin cambiar sus reglas.
+- [x] Crear siluetas negras y ocultar el lore de los rangos bloqueados.
+- [x] Diseñar formas evolutivas únicas por insignia y selectores individuales de rango.
+- [x] Probar rangos obtenidos, bloqueados y adaptación móvil sin alterar logros.

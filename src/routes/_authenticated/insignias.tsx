@@ -2,6 +2,8 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { BadgeMedallion } from "@/components/badges/BadgeMedallion";
+import { inspectBadge } from "@/lib/badge-inspector";
+import { LockKeyhole, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { computeBadges, TIER_LABEL, TIER_RANK, TIERS, type Badge, type Tier } from "@/lib/badges-engine";
@@ -120,63 +122,57 @@ function BadgesPage() {
 }
 
 function BadgeCard({ badge }: { badge: Badge }) {
-  const tier = badgeTier(badge);
+  const [selected, setSelected] = useState<Tier>();
+  const view = inspectBadge(badge, selected);
+  const { tier, unlocked, remaining, target } = view;
   return (
-    <article className="badge-card rounded-lg border bg-card p-4">
+    <article className="badge-card rounded-lg border bg-card p-4" aria-label={badge.name}>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:gap-4">
         <div className="badge-art relative">
-          <BadgeMedallion symbol={badge.id} tier={tier} label={`${badge.name} — ${tier ? TIER_LABEL[tier] : "Bloqueada"}`} />
+          <BadgeMedallion key={`${tier}-${unlocked}`} symbol={badge.id} tier={tier} locked={!unlocked}
+            label={`${badge.name} — ${TIER_LABEL[tier]} — ${unlocked ? "Desbloqueada" : "Bloqueada"}`} />
           {badge.kind === "epic" && badge.count > 1 && (
-            <span className="absolute right-0 bottom-0 rounded border border-primary/40 bg-primary px-1.5 font-mono text-xs font-bold text-primary-foreground">
-              ×{badge.count}
-            </span>
+            <span className="absolute right-0 bottom-0 rounded border border-primary/40 bg-primary px-1.5 font-mono text-xs font-bold text-primary-foreground">×{badge.count}</span>
           )}
         </div>
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 max-w-full truncate font-semibold" title={badge.name}>{badge.name}</h2>
-            <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
-              {badge.kind === "epic" ? `Épica · ${TIER_LABEL[badge.tier]}` : tier ? TIER_LABEL[tier] : "Bloqueada"}
-            </span>
-          </div>
-          <p className="mt-1 text-xs italic text-muted-foreground">{badge.lore}</p>
+          <h2 className="truncate font-semibold" title={badge.name}>{badge.name}</h2>
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+            {unlocked ? <Check className="size-3 shrink-0" /> : <LockKeyhole className="size-3 shrink-0" />}
+            {badge.kind === "epic" ? "Épica · " : ""}{TIER_LABEL[tier]} · {unlocked ? "Desbloqueada" : "Bloqueada"}
+          </p>
+          <p className={cn("mt-2 min-h-8 text-xs text-muted-foreground", unlocked ? "italic" : "font-mono")}
+            aria-live="polite">{unlocked ? badge.lore : "// REGISTRO CIFRADO"}</p>
           <p className="mt-2 text-sm">{badge.criterion}</p>
-          {badge.kind === "progressive" ? (
-            <div className="mt-3">
-              <div className="mb-1 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground">
-                <span>
-                  {badge.value} {badge.unit}
-                </span>
-                <span>{badge.next !== null ? `Siguiente: ${badge.next}` : "Rango máximo"}</span>
-              </div>
-              <Progress value={badge.next !== null ? (badge.value / badge.next) * 100 : 100} />
-              <div className="mt-2 flex gap-1">
-                {TIERS.map((t, i) => (
-                  <span
-                    key={t}
-                    title={`${TIER_LABEL[t]}: ${badge.thresholds[i]} ${badge.unit}`}
-                    className={cn(
-                      "flex-1 rounded py-0.5 text-center font-mono text-[10px]",
-                      badge.value >= (badge.thresholds[i] ?? Infinity) ? TIER_STYLE[t] : "bg-muted text-muted-foreground",
-                    )}
-                  >
-                    {badge.thresholds[i]}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : (
-            badge.progress && badge.count === 0 && (
-              <div className="mt-3">
-                <Progress value={(badge.progress.value / badge.progress.target) * 100} />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {badge.progress.value} / {badge.progress.target} días
-                </p>
-              </div>
-            )
-          )}
         </div>
       </div>
+      {badge.kind === "progressive" ? (
+        <div className="mt-4 border-t border-border pt-3">
+          <div className="mb-2 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground" aria-live="polite">
+            <span>{badge.value} {badge.unit}</span>
+            <span>{unlocked ? `${TIER_LABEL[tier]} conseguido` : `Faltan ${remaining} ${badge.unit}`}</span>
+          </div>
+          <Progress value={Math.min(100, (badge.value / target) * 100)} />
+          <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label={`Rangos de ${badge.name}`}>
+            {TIERS.map((t, i) => {
+              const earned = inspectBadge(badge, t).unlocked;
+              return <Button key={t} variant="ghost" aria-pressed={tier === t}
+                aria-label={`${TIER_LABEL[t]} de ${badge.name}: ${earned ? "desbloqueada" : "bloqueada"}`}
+                onClick={() => setSelected(t)} title={`${TIER_LABEL[t]}: ${badge.thresholds[i]} ${badge.unit}`}
+                className={cn("badge-rank h-auto min-h-12 min-w-0 flex-col gap-1 rounded border px-1 py-2 text-xs",
+                  earned ? TIER_STYLE[t] : "border-border bg-muted text-muted-foreground")}>
+                <span className="flex items-center gap-1">{earned ? <Check className="size-3" /> : <LockKeyhole className="size-3" />}<span>{TIER_LABEL[t]}</span></span>
+                <span className="font-mono text-[10px]">{badge.thresholds[i]}</span>
+              </Button>;
+            })}
+          </div>
+        </div>
+      ) : badge.progress && !unlocked ? (
+        <div className="mt-3">
+          <Progress value={(badge.progress.value / badge.progress.target) * 100} />
+          <p className="mt-1 text-xs text-muted-foreground">{badge.progress.value} / {badge.progress.target} días</p>
+        </div>
+      ) : null}
     </article>
   );
 }

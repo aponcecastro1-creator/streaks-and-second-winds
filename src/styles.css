@@ -162,6 +162,8 @@
   --medal-onyx: oklch(0.34 0.025 160);
   --medal-onyx-shine: oklch(0.78 0.14 160);
   --medal-onyx-shade: oklch(0.13 0.012 160);
+  --medal-mystery: oklch(0.035 0 0);
+  --medal-mystery-edge: oklch(0.29 0.008 165);
   --medal-dark: oklch(0.14 0.012 165);
   --medal-dark-light: oklch(0.28 0.027 165);
   --medal-code: oklch(0.84 0.18 158);
@@ -196,8 +198,13 @@
   --medal-glitch: var(--muted-foreground);
   --medal-ink: var(--muted-foreground);
 }
-.medal-locked .medal-symbol { opacity: .6; }
-.medal-locked .medal-code { opacity: .1; }
+ .badge-medallion.medal-locked { filter: none; }
+.badge-rank[aria-pressed="true"] { outline: 2px solid var(--ring); outline-offset: 2px; }
+.badge-rank.medal-chip:hover { background: var(--medal-metal); color: var(--medal-shade); }
+@media (prefers-reduced-motion: no-preference) {
+  .badge-art > svg { animation: badge-reveal 220ms ease-out; }
+}
+@keyframes badge-reveal { from { opacity: .5; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
 .medal-chip { background: var(--medal-metal); color: var(--medal-shade); }
 .medal-chip.medal-onyx { color: var(--medal-shine); }
 .badge-art { width: 104px; flex-shrink: 0; }

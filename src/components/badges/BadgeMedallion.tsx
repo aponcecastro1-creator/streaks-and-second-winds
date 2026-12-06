@@ -1,15 +1,24 @@
 import { useId } from "react";
 import type { Tier } from "@/lib/badges-engine";
 import { cn } from "@/lib/utils";
+import { BadgeFrame, badgeOutline } from "./BadgeFrame";
 
-type Props = { symbol: string; tier: Tier | null; label: string; className?: string };
+type Props = { symbol: string; tier: Tier | null; label: string; className?: string; locked?: boolean };
 
 /** All artwork is native SVG; no downloaded assets, canvas or animation loop. */
-export function BadgeMedallion({ symbol, tier, label, className }: Props) {
+export function BadgeMedallion({ symbol, tier, label, className, locked = false }: Props) {
   const id = useId().replace(/:/g, "");
   const paint = (name: string) => `url(#${id}-${name})`;
+  const visualTier = tier ?? "bronze";
+  if (locked || !tier) {
+    return <svg viewBox="0 0 160 180" role="img" aria-label={label}
+      data-tier={visualTier} data-locked="true" className={cn("badge-medallion medal-locked", className)}>
+      <path d={badgeOutline(symbol, visualTier)} fill="var(--medal-mystery)" stroke="var(--medal-mystery-edge)" strokeWidth="1.5" />
+      <text x="80" y="96" textAnchor="middle" fill="var(--muted-foreground)" fontFamily="monospace" fontSize="20">[ ? ]</text>
+    </svg>;
+  }
   return (
-    <svg viewBox="0 0 160 180" role="img" aria-label={label}
+    <svg viewBox="0 0 160 180" role="img" aria-label={label} data-tier={visualTier} data-locked="false"
       className={cn("badge-medallion", `medal-${tier ?? "locked"}`, className)}>
       <defs>
         <linearGradient id={`${id}-metal`} x1="0" y1="0" x2="1" y2="1">
@@ -31,13 +40,7 @@ export function BadgeMedallion({ symbol, tier, label, className }: Props) {
         </pattern>
         <clipPath id={`${id}-clip`}><path d="M80 29 127 56V112L80 143 33 112V56Z" /></clipPath>
       </defs>
-      {/* A cut, machined outer silhouette, with separate bevel faces. */}
-      <path d="M80 7 104 21 111 19 146 40 146 51 154 58V118L145 124V137L109 159 102 156 80 171 58 156 51 159 15 137V124L6 118V58L14 51V40L49 19 56 21Z"
-        fill={paint("metal")} stroke="var(--medal-shade)" strokeWidth="3" />
-      <path d="M80 16 139 49V128L80 163 21 128V49Z" fill="var(--medal-core)" stroke="var(--medal-shine)" strokeOpacity=".65" />
-      <path d="M80 21 135 52V124L80 157 25 124V52Z" fill={paint("metal")} />
-      <path d="M80 29 127 56V112L80 143 33 112V56Z" fill={paint("core")} stroke="var(--medal-shade)" strokeWidth="3" />
-      <path d="M35 111V57L80 31 125 57" fill="none" stroke="var(--medal-shine)" strokeOpacity=".5" />
+      <BadgeFrame symbol={symbol} tier={visualTier} metal={paint("metal")} />
       <g clipPath={paint("clip")}>
         <g fill="none" stroke="var(--medal-energy)" strokeWidth=".7" opacity=".28">
           <path d="M42 37V62L50 70V126M118 37V63L110 71V130M33 95H46L55 104M127 91H116L107 100" />
@@ -56,15 +59,6 @@ export function BadgeMedallion({ symbol, tier, label, className }: Props) {
         <path d="M33 32H127V144H33Z" fill={paint("scan")} pointerEvents="none" />
         <path className="medal-shimmer" d="M-60 25H-43L38 148H21Z" fill="var(--medal-shine)" opacity=".32" pointerEvents="none" />
       </g>
-      {/* Rivets, engraved edge grooves and a rank chevron. */}
-      <g fill="var(--medal-shade)" stroke="var(--medal-shine)" strokeWidth=".7">
-        <circle cx="80" cy="20" r="2.5" /><circle cx="24" cy="54" r="2.5" />
-        <circle cx="136" cy="54" r="2.5" /><circle cx="24" cy="123" r="2.5" /><circle cx="136" cy="123" r="2.5" />
-      </g>
-      <path d="M17 74V106M23 78V103M143 74V106M137 78V103M57 145 80 159 103 145" fill="none" stroke="var(--medal-shine)" strokeOpacity=".5" />
-      <path d="m66 140 14 8 14-8-14 18Z" fill={paint("metal")} stroke="var(--medal-shade)" />
-      {tier === "onyx" && <path d="m80 16-4 10 8 8-6 11M139 91l-10-3-8 9M42 139l8-10-5-8" fill="none" stroke="var(--medal-energy)" strokeWidth="1.4" />}
-      {!tier && <path d="M61 153H99" stroke="var(--medal-ink)" strokeDasharray="2 3" />}
     </svg>
   );
 }
