@@ -1,15 +1,17 @@
 import { useLayoutEffect, useRef } from "react";
+import type { HabitState } from "@/lib/habit-engine";
 import type { HabitWithChecks } from "@/lib/habits-api";
 import { cn } from "@/lib/utils";
 import { HabitCard } from "./HabitCard";
 
 interface Props {
   habits: HabitWithChecks[];
+  statesById: Map<string, HabitState>;
   today: string;
   compact: boolean;
 }
 
-export function HabitList({ habits, today, compact }: Props) {
+export function HabitList({ habits, statesById, today, compact }: Props) {
   const items = useRef(new Map<string, HTMLDivElement>());
   const previousPositions = useRef(new Map<string, DOMRect>());
 
@@ -44,19 +46,24 @@ export function HabitList({ habits, today, compact }: Props) {
 
   return (
     <div className={cn("mt-6 grid", compact ? "gap-2" : "gap-4 lg:grid-cols-2")} data-testid="habit-list">
-      {habits.map((habit, index) => (
-        <div
-          key={habit.id}
-          ref={(node) => {
-            if (node) items.current.set(habit.id, node);
-            else items.current.delete(habit.id);
-          }}
-          className="min-w-0"
-          data-habit-id={habit.id}
-        >
-          <HabitCard habit={habit} today={today} index={index} compact={compact} />
-        </div>
-      ))}
+      {habits.map((habit, index) => {
+        const state = statesById.get(habit.id);
+        if (!state) return null;
+
+        return (
+          <div
+            key={habit.id}
+            ref={(node) => {
+              if (node) items.current.set(habit.id, node);
+              else items.current.delete(habit.id);
+            }}
+            className="min-w-0"
+            data-habit-id={habit.id}
+          >
+            <HabitCard habit={habit} state={state} today={today} index={index} compact={compact} />
+          </div>
+        );
+      })}
     </div>
   );
 }

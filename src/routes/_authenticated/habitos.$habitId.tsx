@@ -1,11 +1,10 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Flame, Pencil, Skull, Target, Trash2, Trophy, XCircle } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CheckTodayButton } from "@/components/habit/CheckTodayButton";
 import { HabitCalendar } from "@/components/habit/HabitCalendar";
-import { HabitChart } from "@/components/habit/HabitChart";
 import { HabitFormDialog } from "@/components/habit/HabitFormDialog";
 import { PhaseBadge } from "@/components/habit/PhaseBadge";
 import { PhaseLadder } from "@/components/habit/PhaseLadder";
@@ -28,6 +27,10 @@ import { habitsQueryOptions, useDeleteHabit } from "@/lib/habits-api";
 import { formatDay, plural, signed } from "@/lib/format";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
+
+const HabitChart = lazy(() =>
+  import("@/components/habit/HabitChart").then((module) => ({ default: module.HabitChart })),
+);
 
 export const Route = createFileRoute("/_authenticated/habitos/$habitId")({
   loader: async ({ context, params }) => {
@@ -283,7 +286,9 @@ function HabitDetail() {
           </div>
         </div>
         <div className="mt-4">
-          <HabitChart state={state} today={today} identityLabel={habit.identity_label} counterpartLabel={habit.counterpart_label} />
+          <Suspense fallback={<div className="h-72 animate-pulse rounded-xl bg-surface sm:h-80" aria-label="Cargando gráfica" />}>
+            <HabitChart state={state} today={today} identityLabel={habit.identity_label} counterpartLabel={habit.counterpart_label} />
+          </Suspense>
         </div>
       </section>
 

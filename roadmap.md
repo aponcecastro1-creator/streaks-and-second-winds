@@ -4,3 +4,7 @@
 - [x] Añadir el interruptor de vista normal o compacta y conservarlo entre visitas.
 - [x] Reducir detalles en la vista compacta sin perder el control diario ni el acceso al detalle.
 - [x] Probar el orden, el cambio de vista y el marcado diario en móvil y escritorio.
+- [x] Añadir un sonido sutil y seguro al completar un hábito.
+- [x] Ampliar el catálogo de íconos para hábitos comunes.
+- [x] Reducir el trabajo y el peso de la carga inicial.
+- [x] Verificar interacción, catálogo y arranque en la app.

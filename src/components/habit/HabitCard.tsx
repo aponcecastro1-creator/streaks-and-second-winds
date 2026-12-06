@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Flame, TrendingDown, TrendingUp } from "lucide-react";
-import { useMemo } from "react";
-import { computeHabitState } from "@/lib/habit-engine";
+import type { HabitState } from "@/lib/habit-engine";
 import { HabitIcon } from "@/lib/habit-icons";
 import type { HabitWithChecks } from "@/lib/habits-api";
 import { signed } from "@/lib/format";
@@ -12,22 +11,13 @@ import { TugTrack } from "./TugTrack";
 
 interface Props {
   habit: HabitWithChecks;
+  state: HabitState;
   today: string;
   index?: number;
   compact?: boolean;
 }
 
-export function HabitCard({ habit, today, index = 0, compact = false }: Props) {
-  const state = useMemo(
-    () =>
-      computeHabitState({
-        startDate: habit.start_date,
-        goalDays: habit.goal_days,
-        checkDates: habit.habit_checks.map((c) => c.check_date),
-        today,
-      }),
-    [habit, today],
-  );
+export function HabitCard({ habit, state, today, index = 0, compact = false }: Props) {
 
   return (
     <article

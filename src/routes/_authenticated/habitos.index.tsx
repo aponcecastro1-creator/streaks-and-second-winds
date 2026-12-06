@@ -168,7 +168,7 @@ function HabitsPage() {
               {compact ? "Vista normal" : "Vista compacta"}
             </Button>
           </div>
-          <HabitList habits={orderedHabits} today={today} compact={compact} />
+          <HabitList habits={orderedHabits} statesById={statesById} today={today} compact={compact} />
         </>
       )}
     </main>

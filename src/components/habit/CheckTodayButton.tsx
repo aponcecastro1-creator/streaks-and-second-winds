@@ -1,6 +1,7 @@
 import { Check, Circle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { playCompletionSound, prepareCompletionSound } from "@/lib/completion-sound";
 import { crossedMilestone, type HabitState } from "@/lib/habit-engine";
 import { useToggleCheck, type HabitWithChecks } from "@/lib/habits-api";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,7 @@ export function CheckTodayButton({ habit, state, today, size = "default", classN
   const onClick = async () => {
     const before = state.value;
     const after = checked ? before : Math.min(state.goal, before + 1);
+    if (!checked) prepareCompletionSound();
 
     try {
       await toggle.mutateAsync({ habitId: habit.id, date: today, checked });
@@ -30,6 +32,7 @@ export function CheckTodayButton({ habit, state, today, size = "default", classN
         });
         return;
       }
+      playCompletionSound();
       const milestone = crossedMilestone(before, after, state.goal);
       if (milestone === "identity") {
         toast.success(`¡Hábito establecido! Ya eres "${habit.identity_label}" 🏆`);
