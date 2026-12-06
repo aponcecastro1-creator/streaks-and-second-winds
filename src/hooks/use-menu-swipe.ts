@@ -1,8 +1,12 @@
-import { useRef, type TouchEvent } from "react";
+import { useRef, type MouseEvent, type TouchEvent } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { menuSwipeDestination } from "@/lib/menu-swipe";
 
-const excluded = 'a, button, input, textarea, select, [role="button"], [role="slider"], [role="dialog"], [role="listbox"], [data-no-swipe], [contenteditable="true"]';
+const excluded = 'input, textarea, select, [role="slider"], [role="dialog"], [role="listbox"], [data-no-swipe], [contenteditable="true"]';
+
+function hasOpenDialog() {
+  return document.querySelector('[role="dialog"]:not([data-state="closed"])') !== null;
+}
 
 function isExcluded(target: EventTarget, container: HTMLElement) {
   if (!(target instanceof Element) || target.closest(excluded)) return true;
@@ -17,32 +21,45 @@ export function useMenuSwipe() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const gesture = useRef<{ x: number; y: number; path: string } | null>(null);
+  const suppressClickUntil = useRef(0);
   const cancel = () => { gesture.current = null; };
 
   return {
-    onTouchStart(event: TouchEvent<HTMLDivElement>) {
+    onTouchStartCapture(event: TouchEvent<HTMLDivElement>) {
       cancel();
+      suppressClickUntil.current = 0;
       const touch = event.touches[0];
-      if (!touch || event.touches.length !== 1 || isExcluded(event.target, event.currentTarget)) return;
+      if (!touch || event.touches.length !== 1 || hasOpenDialog() || isExcluded(event.target, event.currentTarget)) return;
+      if (pathname !== "/habitos" && pathname !== "/insignias" && pathname !== "/habitos/" && pathname !== "/insignias/") return;
       gesture.current = { x: touch.clientX, y: touch.clientY, path: pathname.replace(/\/$/, "") };
     },
-    onTouchMove(event: TouchEvent<HTMLDivElement>) {
+    onTouchMoveCapture(event: TouchEvent<HTMLDivElement>) {
       const start = gesture.current;
       const touch = event.touches[0];
       if (!start || !touch) return;
       const dx = Math.abs(touch.clientX - start.x);
       const dy = Math.abs(touch.clientY - start.y);
       // Once scrolling vertically, never reinterpret that gesture as navigation.
-      if (event.touches.length !== 1 || (dy > 12 && dy > dx)) cancel();
+      if (hasOpenDialog() || event.touches.length !== 1 || (dy > 12 && dy > dx)) cancel();
     },
-    onTouchEnd(event: TouchEvent<HTMLDivElement>) {
+    onTouchEndCapture(event: TouchEvent<HTMLDivElement>) {
       const start = gesture.current;
       cancel();
       const touch = event.changedTouches[0];
-      if (!start || !touch || start.path !== pathname.replace(/\/$/, "")) return;
+      if (!start || !touch || hasOpenDialog() || start.path !== pathname.replace(/\/$/, "")) return;
       const to = menuSwipeDestination(start.path, touch.clientX - start.x, touch.clientY - start.y);
-      if (to) void navigate({ to });
+      if (to) {
+        // Capture the follow-up click before a button or link can activate.
+        suppressClickUntil.current = Date.now() + 500;
+        if (event.cancelable) event.preventDefault();
+        void navigate({ to });
+      }
     },
-    onTouchCancel: cancel,
+    onClickCapture(event: MouseEvent<HTMLDivElement>) {
+      if (Date.now() >= suppressClickUntil.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    onTouchCancelCapture: cancel,
   };
 }

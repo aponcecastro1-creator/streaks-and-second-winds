@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Permitir deslizar entre menús sobre botones y tarjetas sin activarlos por accidente; conservar exclusiones de edición y comprobar los gestos.
+
 - [x] Quitar el reflejo hexagonal y adaptar el recorte a la forma de cada insignia.
 - [x] Añadir deslizamiento horizontal entre Mis hábitos y Mis Insignias sin interferir con controles.
 - [x] Añadir «Cómo forjar hábitos que duren» con consejos y fuentes en el inicio.
