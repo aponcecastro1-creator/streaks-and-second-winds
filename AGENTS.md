@@ -37,4 +37,7 @@ use the editor.
 - PWA: manifest is hand-written in `public/manifest.json`; `vite-plugin-pwa` (generateSW, `manifest: false`, `injectRegister: null`) only emits `/sw.js`, and `src/lib/pwa-register.ts` is the sole registrar — it refuses dev, iframes and Lovable preview hosts so stale workers never break the preview.
 - Badges are derived, never stored: `src/lib/badges-engine.ts` recomputes tiers (Bronce→Ónice) and epic multipliers from habit states on every read, same as the balance.
 - Badge artwork uses browser-safe BadgeMedallion and BadgeFrame SVG components with per-family rank outlines, unique gradient IDs and CSS material tokens; this keeps illustrations lightweight and separate from achievement rules.
+- Medal decoration is clipped to each family's current rank outline without a fixed glass overlay, so decoration fits the evolving silhouette.
+- Main-menu touch navigation lives in use-menu-swipe with a pure direction resolver; only deliberate horizontal gestures between the two menu roots navigate, preserving vertical scroll, controls, and independent scrolling tools.
+- Landing habit guidance is isolated in HabitRecommendations with linked sources and a distinction between practical book advice and scientific evidence, so educational copy never changes habit calculations.
 - Badge rank inspection is local presentation state through badge-inspector, with per-rank narratives in badge-lore; it returns lore only for earned ranks and never changes achievement counts or unlock thresholds, keeping narrative evolution separate from achievement rules.

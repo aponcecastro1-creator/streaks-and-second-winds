@@ -1,5 +1,10 @@
 # Tareas
 
+- [x] Quitar el reflejo hexagonal y adaptar el recorte a la forma de cada insignia.
+- [x] Añadir deslizamiento horizontal entre Mis hábitos y Mis Insignias sin interferir con controles.
+- [x] Añadir «Cómo forjar hábitos que duren» con consejos y fuentes en el inicio.
+- [x] Verificar gestos, insignias y consejos en móvil y escritorio.
+
 - [x] Ordenar los hábitos pendientes antes que los completados hoy, con movimiento suave.
 - [x] Añadir el interruptor de vista normal o compacta y conservarlo entre visitas.
 - [x] Reducir detalles en la vista compacta sin perder el control diario ni el acceso al detalle.

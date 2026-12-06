@@ -31,14 +31,10 @@ export function BadgeMedallion({ symbol, tier, label, className, locked = false 
         <radialGradient id={`${id}-core`} cx=".4" cy=".3" r=".8">
           <stop stopColor="var(--medal-core-light)" /><stop offset="1" stopColor="var(--medal-core)" />
         </radialGradient>
-        <linearGradient id={`${id}-glass`} x1="0" y1="0" x2="0" y2="1">
-          <stop stopColor="var(--medal-shine)" stopOpacity=".24" />
-          <stop offset="1" stopColor="var(--medal-shine)" stopOpacity="0" />
-        </linearGradient>
         <pattern id={`${id}-scan`} width="4" height="5" patternUnits="userSpaceOnUse">
           <path d="M0 1H4" stroke="var(--medal-ink)" strokeOpacity=".1" strokeWidth=".6" />
         </pattern>
-        <clipPath id={`${id}-clip`}><path d="M80 29 127 56V112L80 143 33 112V56Z" /></clipPath>
+        <clipPath id={`${id}-clip`}><path d={badgeOutline(symbol, visualTier)} /></clipPath>
       </defs>
       <BadgeFrame symbol={symbol} tier={visualTier} metal={paint("metal")} />
       <g clipPath={paint("clip")}>
@@ -55,7 +51,6 @@ export function BadgeMedallion({ symbol, tier, label, className, locked = false 
         <g className="medal-symbol" stroke="var(--medal-ink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <BadgeSymbol symbol={symbol} metal={paint("metal")} />
         </g>
-        <path d="M32 57 80 29 129 58V77Q80 59 32 89Z" fill={paint("glass")} pointerEvents="none" />
         <path d="M33 32H127V144H33Z" fill={paint("scan")} pointerEvents="none" />
         <path className="medal-shimmer" d="M-60 25H-43L38 148H21Z" fill="var(--medal-shine)" opacity=".32" pointerEvents="none" />
       </g>
