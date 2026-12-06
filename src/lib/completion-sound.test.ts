@@ -12,6 +12,10 @@ type OscillatorMock = {
 
 function installAudioContext(state: "running" | "suspended", resumeRejects = false) {
   const oscillators: OscillatorMock[] = [];
+  const gains: {
+    setValueAtTime: ReturnType<typeof vi.fn>;
+    exponentialRampToValueAtTime: ReturnType<typeof vi.fn>;
+  }[] = [];
   const context = {
     state,
     currentTime: 1,
@@ -21,14 +25,18 @@ function installAudioContext(state: "running" | "suspended", resumeRejects = fal
       context.state = "running";
       return Promise.resolve();
     }),
-    createGain: () => ({
-      gain: {
+    createGain: () => {
+      const gain = {
         setValueAtTime: vi.fn(),
         exponentialRampToValueAtTime: vi.fn(),
-      },
-      connect: vi.fn(),
-      disconnect: vi.fn(),
-    }),
+      };
+      gains.push(gain);
+      return {
+        gain,
+        connect: vi.fn(),
+        disconnect: vi.fn(),
+      };
+    },
     createOscillator: () => {
       const oscillator: OscillatorMock = {
         type: "sine",
@@ -50,7 +58,7 @@ function installAudioContext(state: "running" | "suspended", resumeRejects = fal
     configurable: true,
     value: Constructor,
   });
-  return { context, oscillators };
+  return { context, oscillators, gains };
 }
 
 describe("completion sound", () => {
@@ -67,9 +75,13 @@ describe("completion sound", () => {
     }).not.toThrow();
   });
 
-  it("unlocks audio from the interaction and plays a light two-note chime", async () => {
-    const { context, oscillators } = installAudioContext("suspended");
-    const { playCompletionSound, prepareCompletionSound } = await import("./completion-sound");
+  it("unlocks audio from the interaction and plays a two-note chime at the audible peak", async () => {
+    const { context, oscillators, gains } = installAudioContext("suspended");
+    const {
+      playCompletionSound,
+      prepareCompletionSound,
+      COMPLETION_SOUND_PEAK,
+    } = await import("./completion-sound");
 
     prepareCompletionSound();
     playCompletionSound();
@@ -77,6 +89,11 @@ describe("completion sound", () => {
 
     expect(context.resume).toHaveBeenCalledTimes(1);
     expect(oscillators.every((oscillator) => oscillator.start.mock.calls.length === 1)).toBe(true);
+    expect(gains).toHaveLength(1);
+    const volume = gains[0];
+    const ramp = volume?.exponentialRampToValueAtTime.mock.calls[0];
+    expect(ramp?.[0]).toBe(COMPLETION_SOUND_PEAK);
+    expect(COMPLETION_SOUND_PEAK).toBeGreaterThanOrEqual(0.25);
   });
 
   it("silently skips playback when the browser blocks audio", async () => {

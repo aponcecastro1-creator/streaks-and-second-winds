@@ -38,7 +38,9 @@ export function prepareCompletionSound(): void {
   }
 }
 
-/** A quiet two-note chime, generated locally without audio files or dependencies. */
+/** A two-note chime, generated locally without audio files or dependencies. */
+export const COMPLETION_SOUND_PEAK = 0.28;
+
 export function playCompletionSound(): void {
   const context = getAudioContext();
   if (!context) return;
@@ -50,7 +52,7 @@ export function playCompletionSound(): void {
       const now = context.currentTime;
       const volume = context.createGain();
       volume.gain.setValueAtTime(0.0001, now);
-      volume.gain.exponentialRampToValueAtTime(0.055, now + 0.015);
+      volume.gain.exponentialRampToValueAtTime(COMPLETION_SOUND_PEAK, now + 0.015);
       volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
       volume.connect(context.destination);
 
