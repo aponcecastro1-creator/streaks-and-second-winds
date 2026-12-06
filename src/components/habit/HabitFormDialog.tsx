@@ -13,18 +13,17 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DEFAULT_GOAL_DAYS, GOAL_PRESETS, MAX_GOAL_DAYS, MIN_GOAL_DAYS } from "@/lib/habit-defaults";
 import { HABIT_ICONS } from "@/lib/habit-icons";
 import { useCreateHabit, useUpdateHabit, type HabitFormValues, type HabitRow } from "@/lib/habits-api";
 import { cn } from "@/lib/utils";
 import { TugTrack } from "./TugTrack";
 
-const GOAL_PRESETS = [21, 30, 64, 66, 90];
-
 const EMPTY: HabitFormValues = {
   name: "",
   identity_label: "",
   counterpart_label: "",
-  goal_days: 64,
+  goal_days: DEFAULT_GOAL_DAYS,
   icon: "music",
   consequences: "",
 };
@@ -73,11 +72,15 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
       consequences: values.consequences?.trim().slice(0, 1000) || null,
     };
     if (!clean.name || !clean.identity_label || !clean.counterpart_label) {
-      toast.error("Completa el hábito, la meta y la contraparte.");
+      toast.error("Completa el hábito, la mejor versión y la peor versión.");
       return;
     }
-    if (!Number.isFinite(clean.goal_days) || clean.goal_days < 3 || clean.goal_days > 1000) {
-      toast.error("La meta debe estar entre 3 y 1000 días.");
+    if (
+      !Number.isFinite(clean.goal_days) ||
+      clean.goal_days < MIN_GOAL_DAYS ||
+      clean.goal_days > MAX_GOAL_DAYS
+    ) {
+      toast.error(`La mejor versión debe estar entre ${MIN_GOAL_DAYS} y ${MAX_GOAL_DAYS} días.`);
       return;
     }
     try {
@@ -124,7 +127,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="identity" className="text-progress">
-                Meta: en quién te conviertes
+                Mejor versión: en quién te conviertes
               </Label>
               <Input
                 id="identity"
@@ -136,7 +139,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
             </div>
             <div className="space-y-2">
               <Label htmlFor="counterpart" className="text-regress">
-                Contraparte: si lo abandonas
+                Peor versión: si lo abandonas
               </Label>
               <Input
                 id="counterpart"
@@ -149,7 +152,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="goal">Días para alcanzar la meta (y la contraparte)</Label>
+            <Label htmlFor="goal">Días para alcanzar la mejor versión (y la peor versión)</Label>
             <div className="flex flex-wrap items-center gap-2">
               {GOAL_PRESETS.map((g) => (
                 <button
@@ -169,8 +172,8 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
               <Input
                 id="goal"
                 type="number"
-                min={3}
-                max={1000}
+                min={MIN_GOAL_DAYS}
+                max={MAX_GOAL_DAYS}
                 value={values.goal_days}
                 onChange={(e) => set("goal_days", Number(e.target.value))}
                 className="w-24 font-mono"
@@ -180,12 +183,12 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
               <TugTrack
                 value={0}
                 goal={Math.max(3, values.goal_days || 3)}
-                identityLabel={values.identity_label || "Meta"}
-                counterpartLabel={values.counterpart_label || "Contraparte"}
+                identityLabel={values.identity_label || "Mejor versión"}
+                counterpartLabel={values.counterpart_label || "Peor versión"}
               />
               <p className="mt-2 text-xs text-muted-foreground">
-                Empiezas en el punto medio. {values.goal_days || "N"} días marcados te llevan a la meta;{" "}
-                {values.goal_days || "N"} días sin marcar te llevan a la contraparte.
+                Empiezas en el punto medio. {values.goal_days || "N"} días marcados te llevan a la mejor versión;{" "}
+                {values.goal_days || "N"} días sin marcar te llevan a la peor versión.
               </p>
             </div>
           </div>

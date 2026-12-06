@@ -15,9 +15,9 @@ export const Route = createFileRoute("/_authenticated/habitos/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(habitsQueryOptions()),
   head: () => ({
     meta: [
-      { title: "Mis hábitos — Contrapeso" },
+      { title: "Mis hábitos — Balance" },
       { name: "description", content: "Marca tus hábitos de hoy y mira hacia dónde se inclina cada balanza." },
-      { property: "og:title", content: "Mis hábitos — Contrapeso" },
+      { property: "og:title", content: "Mis hábitos — Balance" },
       { property: "og:description", content: "Marca tus hábitos de hoy y mira hacia dónde se inclina cada balanza." },
     ],
   }),
@@ -62,7 +62,7 @@ function HabitsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Hoy</p>
-          <h1 className="mt-1 text-4xl font-extrabold sm:text-5xl">Tus balanzas</h1>
+          <h1 className="mt-1 text-4xl font-extrabold sm:text-5xl">Tus hábitos</h1>
         </div>
         <HabitFormDialog
           trigger={newHabitButton}

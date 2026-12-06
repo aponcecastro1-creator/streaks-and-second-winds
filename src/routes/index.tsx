@@ -12,16 +12,16 @@ import { clampValue, describePhase, getPhase } from "@/lib/habit-engine";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Contrapeso — Hábitos que avanzan o retroceden" },
+      { title: "Balance — Hábitos que avanzan o retroceden" },
       {
         name: "description",
         content:
-          "Hábitos gamificados: cada día marcado te acerca a tu meta, cada día olvidado te acerca a tu contraparte.",
+          "Hábitos gamificados: cada día marcado te acerca a tu mejor versión, cada día olvidado te acerca a tu peor versión.",
       },
-      { property: "og:title", content: "Contrapeso — Hábitos que avanzan o retroceden" },
+      { property: "og:title", content: "Balance — Hábitos que avanzan o retroceden" },
       {
         property: "og:description",
-        content: "Cada día marcado te acerca a tu meta; cada día olvidado, a tu contraparte.",
+        content: "Cada día marcado te acerca a tu mejor versión; cada día olvidado, a tu peor versión.",
       },
     ],
   }),
@@ -66,7 +66,7 @@ function Landing() {
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground">
               Marca tu hábito y avanzas hacia quien quieres ser. Olvídalo un día y retrocedes, solo, hacia tu
-              contraparte.
+              peor versión.
             </p>
             <div className="mt-8 flex justify-center">
               <Button asChild variant="hero" size="xl">
@@ -82,7 +82,7 @@ function Landing() {
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Pruébalo</p>
-                <h2 className="text-xl font-bold">Practicar guitarra · meta de 64 días</h2>
+                <h2 className="text-xl font-bold">Practicar guitarra · mejor versión en 64 días</h2>
               </div>
               <PhaseBadge phase={phase} />
             </div>
@@ -132,7 +132,7 @@ function Landing() {
             icon={<Target className="h-5 w-5" />}
             tone="midpoint"
             title="Dos destinos"
-            text="Llega a la meta y el hábito queda establecido. Abandónalo y llegarás a su contraparte."
+            text="Llega a tu mejor versión y el hábito queda establecido. Abandónalo y llegarás a tu peor versión."
           />
         </div>
       </section>

@@ -36,9 +36,9 @@ export const Route = createFileRoute("/_authenticated/habitos/$habitId")({
   },
   head: () => ({
     meta: [
-      { title: "Evolución del hábito — Contrapeso" },
+      { title: "Evolución del hábito — Balance" },
       { name: "description", content: "Mira cómo avanza o retrocede tu hábito y las consecuencias de abandonarlo." },
-      { property: "og:title", content: "Evolución del hábito — Contrapeso" },
+      { property: "og:title", content: "Evolución del hábito — Balance" },
       { property: "og:description", content: "Avance, retroceso, punto medio y consecuencias de abandonar tu hábito." },
     ],
   }),

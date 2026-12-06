@@ -23,9 +23,9 @@ export const Route = createFileRoute("/auth")({
   },
   head: () => ({
     meta: [
-      { title: "Entrar — Contrapeso" },
-      { name: "description", content: "Inicia sesión o crea tu cuenta para registrar tus hábitos en Contrapeso." },
-      { property: "og:title", content: "Entrar — Contrapeso" },
+      { title: "Entrar — Balance" },
+      { name: "description", content: "Inicia sesión o crea tu cuenta para registrar tus hábitos en Balance." },
+      { property: "og:title", content: "Entrar — Balance" },
       { property: "og:description", content: "Inicia sesión o crea tu cuenta para registrar tus hábitos." },
     ],
   }),

@@ -66,7 +66,7 @@ export interface PhaseInfo {
 
 /** Ordered from the counterpart to the identity. */
 export const PHASES: PhaseInfo[] = [
-  { key: "lost", label: "Contraparte alcanzada", tone: "regress", range: "−100%" },
+  { key: "lost", label: "Peor versión alcanzada", tone: "regress", range: "−100%" },
   { key: "fading", label: "Desvaneciéndose", tone: "regress", range: "−99% a −50%" },
   { key: "slipping", label: "Retrocediendo", tone: "regress", range: "−49% a −1%" },
   { key: "midpoint", label: "Punto medio", tone: "midpoint", range: "0" },

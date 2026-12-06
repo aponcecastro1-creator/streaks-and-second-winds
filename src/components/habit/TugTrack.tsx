@@ -37,13 +37,13 @@ export function TugTrack({
         <div className={cn("mb-3 flex items-end justify-between gap-4", lg ? "text-sm" : "text-xs")}>
           <div className="min-w-0">
             <div className="font-mono text-[10px] uppercase tracking-widest text-regress/80">
-              −{goal} · contraparte
+              −{goal} · peor versión
             </div>
             <div className={cn("truncate font-semibold text-regress", lg && "text-base")}>{counterpartLabel}</div>
           </div>
           <div className="min-w-0 text-right">
             <div className="font-mono text-[10px] uppercase tracking-widest text-progress/80">
-              +{goal} · meta
+              +{goal} · mejor versión
             </div>
             <div className={cn("truncate font-semibold text-progress", lg && "text-base")}>{identityLabel}</div>
           </div>
