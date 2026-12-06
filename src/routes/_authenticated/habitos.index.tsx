@@ -1,15 +1,18 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Clock, Plus, Scale } from "lucide-react";
-import { useMemo } from "react";
-import { HabitCard } from "@/components/habit/HabitCard";
+import { Clock, LayoutGrid, List, Plus, Scale } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { HabitFormDialog } from "@/components/habit/HabitFormDialog";
+import { HabitList } from "@/components/habit/HabitList";
 import { TugTrack } from "@/components/habit/TugTrack";
 import { Button } from "@/components/ui/button";
 import { computeHabitState } from "@/lib/habit-engine";
+import { sortHabitsForToday } from "@/lib/habit-list";
 import { habitsQueryOptions } from "@/lib/habits-api";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
+
+const HABIT_VIEW_KEY = "balance:habit-view";
 
 export const Route = createFileRoute("/_authenticated/habitos/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(habitsQueryOptions()),
@@ -33,23 +36,56 @@ function HabitsPage() {
   const { data: habits } = useSuspenseQuery(habitsQueryOptions());
   const { today, hoursLeft, minutesLeft } = useToday();
   const navigate = useNavigate();
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    try {
+      setCompact(window.localStorage.getItem(HABIT_VIEW_KEY) === "compact");
+    } catch {
+      // The view toggle still works when storage is unavailable.
+    }
+  }, []);
+
+  const statesById = useMemo(
+    () =>
+      new Map(
+        habits.map((habit) => [
+          habit.id,
+          computeHabitState({
+            startDate: habit.start_date,
+            goalDays: habit.goal_days,
+            checkDates: habit.habit_checks.map((check) => check.check_date),
+            today,
+          }),
+        ] as const),
+      ),
+    [habits, today],
+  );
+
+  const orderedHabits = useMemo(
+    () => sortHabitsForToday(habits, (habit) => statesById.get(habit.id)?.checkedToday ?? false),
+    [habits, statesById],
+  );
 
   const summary = useMemo(() => {
-    const states = habits.map((h) =>
-      computeHabitState({
-        startDate: h.start_date,
-        goalDays: h.goal_days,
-        checkDates: h.habit_checks.map((c) => c.check_date),
-        today,
-      }),
-    );
+    const states = Array.from(statesById.values());
     return {
-      done: states.filter((s) => s.checkedToday).length,
-      pending: states.filter((s) => !s.checkedToday).length,
-      bestStreak: Math.max(0, ...states.map((s) => s.bestStreak)),
-      established: states.filter((s) => s.phase.key === "established").length,
+      done: states.filter((state) => state.checkedToday).length,
+      pending: states.filter((state) => !state.checkedToday).length,
+      bestStreak: Math.max(0, ...states.map((state) => state.bestStreak)),
+      established: states.filter((state) => state.phase.key === "established").length,
     };
-  }, [habits, today]);
+  }, [statesById]);
+
+  const toggleCompact = () => {
+    const next = !compact;
+    setCompact(next);
+    try {
+      window.localStorage.setItem(HABIT_VIEW_KEY, next ? "compact" : "normal");
+    } catch {
+      // Persistence is optional; never block the view change.
+    }
+  };
 
   const newHabitButton = (
     <Button variant="hero" size="lg" className="w-full min-[420px]:w-auto">
@@ -118,11 +154,22 @@ function HabitsPage() {
           </div>
         </div>
       ) : (
-        <div className="mt-8 grid gap-4 lg:grid-cols-2">
-          {habits.map((h, i) => (
-            <HabitCard key={h.id} habit={h} today={today} index={i} />
-          ))}
-        </div>
+        <>
+          <div className="mt-6 flex justify-end">
+            <Button
+              type="button"
+              variant={compact ? "secondary" : "outline"}
+              size="sm"
+              onClick={toggleCompact}
+              aria-pressed={compact}
+              aria-label={compact ? "Cambiar a vista normal" : "Cambiar a vista compacta"}
+            >
+              {compact ? <LayoutGrid /> : <List />}
+              {compact ? "Vista normal" : "Vista compacta"}
+            </Button>
+          </div>
+          <HabitList habits={orderedHabits} today={today} compact={compact} />
+        </>
       )}
     </main>
   );

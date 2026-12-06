@@ -17,39 +17,38 @@ export function CheckTodayButton({ habit, state, today, size = "default", classN
   const toggle = useToggleCheck();
   const checked = state.checkedToday;
 
-  const onClick = () => {
+  const onClick = async () => {
     const before = state.value;
     const after = checked ? before : Math.min(state.goal, before + 1);
-    toggle.mutate(
-      { habitId: habit.id, date: today, checked },
-      {
-        onSuccess: () => {
-          if (checked) {
-            toast("Marca de hoy retirada", {
-              description: "Si no marcas antes de medianoche, el hábito retrocederá un día.",
-            });
-            return;
-          }
-          const m = crossedMilestone(before, after, state.goal);
-          if (m === "identity") {
-            toast.success(`¡Hábito establecido! Ya eres "${habit.identity_label}" 🏆`);
-          } else if (m === "half") {
-            toast.success("¡Mitad del camino superada!", {
-              description: `Estás a ${state.goal - after} días de "${habit.identity_label}".`,
-            });
-          } else if (m === "midpoint-up") {
-            toast.success("Cruzaste el punto medio", {
-              description: "La balanza vuelve a inclinarse a tu favor.",
-            });
-          } else {
-            toast.success(`+1 · ${habit.name}`, {
-              description: `Te acercas a "${habit.identity_label}".`,
-            });
-          }
-        },
-        onError: () => toast.error("No se pudo guardar. Inténtalo de nuevo."),
-      },
-    );
+
+    try {
+      await toggle.mutateAsync({ habitId: habit.id, date: today, checked });
+
+      if (checked) {
+        toast("Marca de hoy retirada", {
+          description: "Si no marcas antes de medianoche, el hábito retrocederá un día.",
+        });
+        return;
+      }
+      const milestone = crossedMilestone(before, after, state.goal);
+      if (milestone === "identity") {
+        toast.success(`¡Hábito establecido! Ya eres "${habit.identity_label}" 🏆`);
+      } else if (milestone === "half") {
+        toast.success("¡Mitad del camino superada!", {
+          description: `Estás a ${state.goal - after} días de "${habit.identity_label}".`,
+        });
+      } else if (milestone === "midpoint-up") {
+        toast.success("Cruzaste el punto medio", {
+          description: "La balanza vuelve a inclinarse a tu favor.",
+        });
+      } else {
+        toast.success(`+1 · ${habit.name}`, {
+          description: `Te acercas a "${habit.identity_label}".`,
+        });
+      }
+    } catch {
+      toast.error("No se pudo guardar. Inténtalo de nuevo.");
+    }
   };
 
   return (
@@ -59,6 +58,7 @@ export function CheckTodayButton({ habit, state, today, size = "default", classN
       onClick={onClick}
       disabled={toggle.isPending}
       aria-pressed={checked}
+      aria-busy={toggle.isPending}
       className={cn("gap-2", className)}
     >
       {checked ? <Check strokeWidth={3} /> : <Circle />}

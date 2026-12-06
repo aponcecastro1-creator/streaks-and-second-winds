@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -66,10 +67,35 @@ export function useDeleteHabit() {
   });
 }
 
+interface ToggleCheckInput {
+  habitId: string;
+  date: string;
+  checked: boolean;
+}
+
 export function useToggleCheck() {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ habitId, date, checked }: { habitId: string; date: string; checked: boolean }) => {
+  const [isPending, setIsPending] = useState(false);
+
+  const mutateAsync = async ({ habitId, date, checked }: ToggleCheckInput) => {
+    setIsPending(true);
+    await qc.cancelQueries({ queryKey: ["habits"] });
+    const previous = qc.getQueryData<HabitWithChecks[]>(["habits"]);
+
+    qc.setQueryData<HabitWithChecks[]>(["habits"], (old) =>
+      old?.map((habit) =>
+        habit.id !== habitId
+          ? habit
+          : {
+              ...habit,
+              habit_checks: checked
+                ? habit.habit_checks.filter((check) => check.check_date !== date)
+                : [...habit.habit_checks, { check_date: date }],
+            },
+      ),
+    );
+
+    try {
       if (checked) {
         const { error } = await supabase
           .from("habit_checks")
@@ -78,30 +104,20 @@ export function useToggleCheck() {
           .eq("check_date", date);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("habit_checks").insert({ habit_id: habitId, check_date: date });
+        const { error } = await supabase
+          .from("habit_checks")
+          .insert({ habit_id: habitId, check_date: date })
+          .select("check_date")
+          .single();
         if (error && error.code !== "23505") throw error;
       }
-    },
-    onMutate: async ({ habitId, date, checked }) => {
-      await qc.cancelQueries({ queryKey: ["habits"] });
-      const previous = qc.getQueryData<HabitWithChecks[]>(["habits"]);
-      qc.setQueryData<HabitWithChecks[]>(["habits"], (old) =>
-        old?.map((h) =>
-          h.id !== habitId
-            ? h
-            : {
-                ...h,
-                habit_checks: checked
-                  ? h.habit_checks.filter((c) => c.check_date !== date)
-                  : [...h.habit_checks, { check_date: date }],
-              },
-        ),
-      );
-      return { previous };
-    },
-    onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(["habits"], ctx.previous);
-    },
-    onSettled: () => qc.invalidateQueries({ queryKey: ["habits"] }),
-  });
+    } catch (error) {
+      if (previous) qc.setQueryData(["habits"], previous);
+      throw error;
+    } finally {
+      setIsPending(false);
+    }
+  };
+
+  return { mutateAsync, isPending };
 }
