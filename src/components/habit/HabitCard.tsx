@@ -48,7 +48,12 @@ export function HabitCard({ habit, today, index = 0 }: { habit: HabitWithChecks;
             </div>
           </div>
         </div>
-        <CheckTodayButton habit={habit} state={state} today={today} className="shrink-0 px-3 sm:px-4" />
+        <CheckTodayButton
+          habit={habit}
+          state={state}
+          today={today}
+          className="w-full shrink-0 px-3 min-[380px]:w-auto sm:px-4"
+        />
       </div>
 
       <div className="mt-5">

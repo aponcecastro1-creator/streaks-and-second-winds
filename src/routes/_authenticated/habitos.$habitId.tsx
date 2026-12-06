@@ -127,7 +127,7 @@ function HabitDetail() {
             </div>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center justify-end gap-2">
           <HabitFormDialog
             habit={habit}
             trigger={
@@ -287,13 +287,13 @@ function HabitDetail() {
         </div>
       </section>
 
-      <section className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <div className="rounded-3xl border bg-card p-5 shadow-card sm:p-6">
+      <section className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="min-w-0 overflow-hidden rounded-3xl border bg-card p-4 shadow-card sm:p-6">
           <h2 className="text-xl font-bold">Calendario</h2>
           <p className="mb-4 text-sm text-muted-foreground">Cada día cuenta: verde suma, rojo resta.</p>
           <HabitCalendar state={state} today={today} />
         </div>
-        <div className="rounded-3xl border bg-card p-5 shadow-card sm:p-6">
+        <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-card sm:p-6">
           <h2 className="mb-4 text-xl font-bold">Fases</h2>
           <PhaseLadder current={state.phase} identity={habit.identity_label} counterpart={habit.counterpart_label} />
         </div>

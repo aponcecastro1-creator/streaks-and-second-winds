@@ -91,7 +91,7 @@ export function HabitChart({ state, today, identityLabel, counterpartLabel }: Pr
             stroke="var(--progress)"
             strokeOpacity={0.5}
             strokeDasharray="2 4"
-            label={{ value: identityLabel, position: "insideTopLeft", fill: "var(--progress)", fontSize: 11 }}
+            label={{ value: chartLabel(identityLabel), position: "insideTopLeft", fill: "var(--progress)", fontSize: 11 }}
           />
           <ReferenceLine
             y={0}
@@ -105,7 +105,7 @@ export function HabitChart({ state, today, identityLabel, counterpartLabel }: Pr
             strokeOpacity={0.5}
             strokeDasharray="2 4"
             label={{
-              value: counterpartLabel,
+              value: chartLabel(counterpartLabel),
               position: "insideBottomLeft",
               fill: "var(--regress)",
               fontSize: 11,
