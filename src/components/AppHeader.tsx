@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { InstallAppButton } from "./InstallAppButton";
 import { Logo } from "./Logo";
+import { menuTransition } from "@/lib/menu-transition";
 
 const navItem =
   "inline-flex min-h-9 shrink-0 touch-manipulation items-center justify-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-sm";
@@ -16,6 +17,7 @@ export function AppHeader() {
   const { user } = useRouteContext({ from: "/_authenticated" });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   const signOut = async () => {
     await queryClient.cancelQueries();
@@ -32,6 +34,7 @@ export function AppHeader() {
           <div className="flex items-center gap-1 rounded-full border border-border/70 bg-muted/50 p-1">
             <Link
               to="/habitos"
+              viewTransition={menuTransition(pathname, "/habitos")}
               className={navItem}
               activeProps={{ className: navItemActive }}
               inactiveProps={{ className: navItemInactive }}
@@ -40,6 +43,7 @@ export function AppHeader() {
             </Link>
             <Link
               to="/insignias"
+              viewTransition={menuTransition(pathname, "/insignias")}
               className={navItem}
               activeProps={{ className: navItemActive }}
               inactiveProps={{ className: navItemInactive }}

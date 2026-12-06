@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Añadir y verificar la transición direccional entre los menús al deslizar y tocar, respetando movimiento reducido.
+
 - [x] Permitir deslizar entre menús sobre botones y tarjetas sin activarlos por accidente; conservar exclusiones de edición y comprobar los gestos.
 
 - [x] Quitar el reflejo hexagonal y adaptar el recorte a la forma de cada insignia.

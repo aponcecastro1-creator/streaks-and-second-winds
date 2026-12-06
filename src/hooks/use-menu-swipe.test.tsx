@@ -34,7 +34,7 @@ describe("menu swipe interactions", () => {
     const button = screen.getByRole("button", { name: "Acción" });
     swipe(button);
     fireEvent.click(button);
-    expect(state.navigate).toHaveBeenCalledWith({ to: "/insignias" });
+    expect(state.navigate).toHaveBeenCalledWith({ to: "/insignias", viewTransition: { types: ["menu-forward"] } });
     expect(action).not.toHaveBeenCalled();
   });
   it("swipes back from links without opening the linked detail", () => {
@@ -44,7 +44,7 @@ describe("menu swipe interactions", () => {
     const link = screen.getByRole("link");
     swipe(link, 100);
     fireEvent.click(link);
-    expect(state.navigate).toHaveBeenCalledWith({ to: "/habitos" });
+    expect(state.navigate).toHaveBeenCalledWith({ to: "/habitos", viewTransition: { types: ["menu-backward"] } });
     expect(action).not.toHaveBeenCalled();
   });
   it("keeps normal taps functional, including the next tap after a swipe", () => {

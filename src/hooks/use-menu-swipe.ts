@@ -1,6 +1,7 @@
 import { useRef, type MouseEvent, type TouchEvent } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { menuSwipeDestination } from "@/lib/menu-swipe";
+import { menuTransition } from "@/lib/menu-transition";
 
 const excluded = 'input, textarea, select, [role="slider"], [role="dialog"], [role="listbox"], [data-no-swipe], [contenteditable="true"]';
 
@@ -52,7 +53,7 @@ export function useMenuSwipe() {
         // Capture the follow-up click before a button or link can activate.
         suppressClickUntil.current = Date.now() + 500;
         if (event.cancelable) event.preventDefault();
-        void navigate({ to });
+        void navigate({ to, viewTransition: menuTransition(start.path, to) });
       }
     },
     onClickCapture(event: MouseEvent<HTMLDivElement>) {

@@ -334,3 +334,48 @@
     transform: translateY(0);
   }
 }
+
+/* Browser snapshots slide together without mounting a second live page. */
+.menu-content { view-transition-name: menu-content; }
+
+@supports selector(:active-view-transition-type(menu-forward)) {
+  html:active-view-transition-type(menu-forward) {
+    --menu-slide-out: -100%;
+    --menu-slide-in: 100%;
+  }
+  html:active-view-transition-type(menu-backward) {
+    --menu-slide-out: 100%;
+    --menu-slide-in: -100%;
+  }
+  html:active-view-transition-type(menu-forward),
+  html:active-view-transition-type(menu-backward) {
+    &::view-transition-old(root) { display: none; }
+    &::view-transition-new(root) { animation: none; }
+    &::view-transition-group(menu-content) {
+      animation: none;
+      overflow: clip;
+    }
+    &::view-transition-image-pair(menu-content) { isolation: isolate; }
+    &::view-transition-old(menu-content),
+    &::view-transition-new(menu-content) {
+      height: 100%;
+      object-fit: none;
+      object-position: top left;
+      mix-blend-mode: normal;
+      animation-duration: 280ms;
+      animation-timing-function: cubic-bezier(.22, .61, .36, 1);
+      animation-fill-mode: both;
+    }
+    &::view-transition-old(menu-content) { animation-name: menu-slide-out; }
+    &::view-transition-new(menu-content) { animation-name: menu-slide-in; }
+  }
+}
+
+@keyframes menu-slide-out { to { transform: translateX(var(--menu-slide-out)); } }
+@keyframes menu-slide-in { from { transform: translateX(var(--menu-slide-in)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}

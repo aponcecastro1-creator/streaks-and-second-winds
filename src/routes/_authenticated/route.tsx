@@ -20,7 +20,9 @@ function AuthenticatedLayout() {
   return (
     <div className="min-h-screen overflow-x-clip bg-glow" {...swipeHandlers}>
       <AppHeader />
-      <Outlet />
+      <div className="menu-content">
+        <Outlet />
+      </div>
     </div>
   );
 }
