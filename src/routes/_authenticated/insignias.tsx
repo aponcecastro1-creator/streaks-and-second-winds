@@ -6,7 +6,7 @@ import { inspectBadge } from "@/lib/badge-inspector";
 import { LockKeyhole, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { computeBadges, TIER_LABEL, TIER_RANK, TIERS, type Badge, type Tier } from "@/lib/badges-engine";
+import { computeBadges, TIER_LABEL, TIERS, type Badge, type Tier } from "@/lib/badges-engine";
 import { habitsQueryOptions } from "@/lib/habits-api";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
@@ -78,19 +78,6 @@ function BadgesPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           {summary.unlocked} de {summary.total} insignias desbloqueadas. Cada marca reescribe tu realidad.
         </p>
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {TIERS.map((t) => (
-            <div key={t} className="flex items-center gap-3 border-l border-border pl-3">
-              <span className={cn("grid size-10 shrink-0 place-items-center rounded-md font-bold", TIER_STYLE[t])}>
-                {summary.medals[t]}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{TIER_LABEL[t]}</p>
-                <p className="truncate font-mono text-[11px] text-muted-foreground">{TIER_RANK[t]}</p>
-              </div>
-            </div>
-          ))}
-        </div>
       </section>
 
       <div className="mt-6 flex gap-2 overflow-x-auto pb-1" role="tablist">
