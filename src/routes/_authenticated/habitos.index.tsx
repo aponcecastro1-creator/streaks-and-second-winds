@@ -21,6 +21,8 @@ export const Route = createFileRoute("/_authenticated/habitos/")({
       { title: "Mis hábitos — Balance" },
       { name: "description", content: "Marca tus hábitos de hoy y mira hacia dónde se inclina cada balanza." },
       { property: "og:title", content: "Mis hábitos — Balance" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:description", content: "Marca tus hábitos de hoy y mira hacia dónde se inclina cada balanza." },
     ],
   }),

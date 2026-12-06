@@ -26,6 +26,8 @@ export const Route = createFileRoute("/auth")({
       { title: "Entrar — Balance" },
       { name: "description", content: "Inicia sesión o crea tu cuenta para registrar tus hábitos en Balance." },
       { property: "og:title", content: "Entrar — Balance" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:description", content: "Inicia sesión o crea tu cuenta para registrar tus hábitos." },
     ],
   }),

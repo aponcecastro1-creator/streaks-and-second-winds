@@ -8,3 +8,5 @@
 - [x] Ampliar el catálogo de íconos para hábitos comunes.
 - [x] Reducir el trabajo y el peso de la carga inicial.
 - [x] Verificar interacción, catálogo y arranque en la app.
+- [x] Sustituir los diez símbolos de insignias por medallones SVG ilustrados con materiales por rango.
+- [x] Verificar insignias desbloqueadas y bloqueadas en escritorio y móvil sin cambiar sus reglas.

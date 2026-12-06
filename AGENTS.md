@@ -35,3 +35,4 @@ use the editor.
 - Habit data is read/written from the browser client with owner-scoped RLS; there are no server functions for habits.
 - PWA: manifest is hand-written in `public/manifest.json`; `vite-plugin-pwa` (generateSW, `manifest: false`, `injectRegister: null`) only emits `/sw.js`, and `src/lib/pwa-register.ts` is the sole registrar — it refuses dev, iframes and Lovable preview hosts so stale workers never break the preview.
 - Badges are derived, never stored: `src/lib/badges-engine.ts` recomputes tiers (Bronce→Ónice) and epic multipliers from habit states on every read, same as the balance.
+- Badge artwork lives in the browser-safe BadgeMedallion SVG component with unique gradient IDs and CSS material tokens; this keeps illustrations lightweight and separate from achievement rules.

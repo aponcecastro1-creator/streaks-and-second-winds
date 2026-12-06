@@ -19,6 +19,8 @@ export const Route = createFileRoute("/")({
           "Hábitos gamificados: cada día marcado te acerca a tu mejor versión, cada día olvidado te acerca a tu peor versión.",
       },
       { property: "og:title", content: "Balance — Hábitos que avanzan o retroceden" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       {
         property: "og:description",
         content: "Cada día marcado te acerca a tu mejor versión; cada día olvidado, a tu peor versión.",

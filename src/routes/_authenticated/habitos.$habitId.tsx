@@ -42,6 +42,8 @@ export const Route = createFileRoute("/_authenticated/habitos/$habitId")({
       { title: "Evolución del hábito — Balance" },
       { name: "description", content: "Mira cómo avanza o retrocede tu hábito y las consecuencias de abandonarlo." },
       { property: "og:title", content: "Evolución del hábito — Balance" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { property: "og:description", content: "Avance, retroceso, punto medio y consecuencias de abandonar tu hábito." },
     ],
   }),
