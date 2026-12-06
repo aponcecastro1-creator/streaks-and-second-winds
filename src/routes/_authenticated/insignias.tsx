@@ -111,7 +111,7 @@ function BadgesPage() {
 function BadgeCard({ badge }: { badge: Badge }) {
   const [selected, setSelected] = useState<Tier>();
   const view = inspectBadge(badge, selected);
-  const { tier, unlocked, remaining, target } = view;
+  const { tier, unlocked, remaining, target, lore } = view;
   return (
     <article className="badge-card rounded-lg border bg-card p-4" aria-label={badge.name}>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:gap-4">
@@ -129,7 +129,7 @@ function BadgeCard({ badge }: { badge: Badge }) {
             {badge.kind === "epic" ? "Épica · " : ""}{TIER_LABEL[tier]} · {unlocked ? "Desbloqueada" : "Bloqueada"}
           </p>
           <p className={cn("mt-2 min-h-8 text-xs text-muted-foreground", unlocked ? "italic" : "font-mono")}
-            aria-live="polite">{unlocked ? badge.lore : "// REGISTRO CIFRADO"}</p>
+            aria-live="polite">{lore ?? "// REGISTRO CIFRADO"}</p>
           <p className="mt-2 text-sm">{badge.criterion}</p>
         </div>
       </div>
