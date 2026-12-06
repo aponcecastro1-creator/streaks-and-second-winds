@@ -25,14 +25,14 @@ const recommendations = [
 
 export function HabitRecommendations() {
   return (
-    <section className="border-t bg-background/70" aria-labelledby="habit-advice-title">
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+    <section aria-labelledby="habit-advice-title">
+      <div className="px-5 pb-10 pt-2 sm:px-8">
         <div className="max-w-2xl">
           <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-progress"><BookOpen className="size-4" /> Pequeñas acciones, todos los días</p>
-          <h2 id="habit-advice-title" className="mt-4 text-3xl font-bold sm:text-4xl">Cómo forjar hábitos que duren</h2>
+          <h2 id="habit-advice-title" className="mt-4 text-2xl font-bold sm:text-3xl">Cómo forjar hábitos que duren</h2>
           <p className="mt-4 text-muted-foreground">No necesitas hacerlo perfecto. Necesitas una acción repetible, una señal clara y un entorno que te lo facilite.</p>
         </div>
-        <div className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-2">
+        <div className="mt-8 grid gap-y-6">
           {recommendations.map(({ icon: Icon, label, title, text, example }, index) => (
             <article key={label} className="min-w-0 border-t border-border pt-6">
               <div className="flex items-center gap-3 text-progress"><Icon className="size-5 shrink-0" /><p className="font-mono text-xs uppercase tracking-widest">0{index + 1} / {label}</p></div>
@@ -43,7 +43,8 @@ export function HabitRecommendations() {
           ))}
         </div>
         <div className="mt-10 border-t pt-6 text-sm text-muted-foreground">
-          <p className="max-w-3xl"><strong className="text-foreground">Tu ritmo no es una fecha límite.</strong> Los 66 días son una referencia, no una garantía: el tiempo para automatizar una conducta varía según la persona y el hábito. El balance de la app es una herramienta de seguimiento, no una medida científica de aprendizaje.</p>
+          <p className="max-w-3xl leading-relaxed"><strong className="text-foreground">Tu ritmo no es una fecha límite.</strong> En promedio, se necesitan alrededor de 66 días para que una conducta se vuelva automática, aunque el tiempo real varía entre 18 y 254 días según la persona y qué tan complejo sea el hábito.</p>
+          <p className="mt-3 leading-relaxed">Estas cifras son una referencia del estudio, no una garantía ni un plazo obligatorio. El balance de la app es una herramienta de seguimiento, no una medida científica de aprendizaje.</p>
           <p className="mt-3 max-w-3xl text-xs leading-relaxed">Las cuatro leyes y la regla de los dos minutos son propuestas prácticas de James Clear en <em>Hábitos Atómicos</em>. La investigación de Lally y colaboradores respalda la repetición en un contexto estable; no garantiza la misma efectividad para todas las personas.</p>
           <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
             <a className="inline-flex items-center gap-1.5 underline underline-offset-4 hover:text-foreground" href="https://jamesclear.com/atomic-habits" target="_blank" rel="noopener noreferrer">Hábitos Atómicos · James Clear <ExternalLink className="size-3.5" /></a>

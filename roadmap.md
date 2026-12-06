@@ -1,5 +1,7 @@
 # Tareas
 
+- [x] Trasladar la guía de la bienvenida a un panel con bombilla en la cabecera, incluir la advertencia solicitada y verificar móvil y escritorio sin tocar el formulario.
+
 - [x] Añadir y verificar la transición direccional entre los menús al deslizar y tocar, respetando movimiento reducido.
 
 - [x] Permitir deslizar entre menús sobre botones y tarjetas sin activarlos por accidente; conservar exclusiones de edición y comprobar los gestos.

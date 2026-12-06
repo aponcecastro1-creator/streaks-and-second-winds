@@ -8,7 +8,6 @@ import { TugTrack } from "@/components/habit/TugTrack";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { clampValue, describePhase, getPhase } from "@/lib/habit-engine";
-import { HabitRecommendations } from "@/components/HabitRecommendations";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -155,7 +154,6 @@ function Landing() {
           />
         </div>
       </section>
-      <HabitRecommendations />
     </div>
   );
 }

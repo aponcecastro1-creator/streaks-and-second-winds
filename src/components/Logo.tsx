@@ -16,7 +16,7 @@ export function Logo({ compactOnMobile = false }: LogoProps) {
       <span
         className={cn(
           "font-display text-lg font-bold tracking-tight",
-          compactOnMobile && "hidden min-[380px]:inline",
+          compactOnMobile && "hidden min-[480px]:inline",
         )}
       >
         Balance

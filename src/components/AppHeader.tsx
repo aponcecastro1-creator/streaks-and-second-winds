@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { InstallAppButton } from "./InstallAppButton";
 import { Logo } from "./Logo";
 import { menuTransition } from "@/lib/menu-transition";
+import { HabitGuideButton } from "./HabitGuideButton";
 
 const navItem =
   "inline-flex min-h-9 shrink-0 touch-manipulation items-center justify-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-sm";
@@ -51,6 +52,7 @@ export function AppHeader() {
               Mis Insignias
             </Link>
           </div>
+          <HabitGuideButton />
           <InstallAppButton />
           <span className="hidden max-w-48 truncate text-xs text-muted-foreground md:inline">
             {user.email}
