@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Flame, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowRight, Crown, Flame, TrendingDown, TrendingUp } from "lucide-react";
 import type { HabitState } from "@/lib/habit-engine";
 import { HabitIcon } from "@/lib/habit-icons";
 import type { HabitWithChecks } from "@/lib/habits-api";
@@ -18,12 +18,14 @@ interface Props {
 }
 
 export function HabitCard({ habit, state, today, index = 0, compact = false }: Props) {
+  const established = state.phase.key === "established";
 
   return (
     <article
       className={cn(
         "group min-w-0 animate-rise overflow-hidden rounded-2xl border bg-card shadow-card transition-colors hover:border-foreground/20",
         compact ? "p-3" : "p-4 sm:p-6",
+        established && "border-progress/50 bg-progress/5 shadow-glow-progress hover:border-progress/70",
       )}
       style={{ animationDelay: `${index * 60}ms` }}
       data-checked-today={state.checkedToday}
@@ -91,6 +93,14 @@ export function HabitCard({ habit, state, today, index = 0, compact = false }: P
           )}
         />
       </div>
+
+      {established && (
+        <div className={cn("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-progress", compact ? "mt-2 text-[11px]" : "mt-4 text-xs")}>
+          <span className="inline-flex items-center gap-1.5 font-semibold"><Crown className="h-3.5 w-3.5 shrink-0" />{compact ? "Establecido" : "Modo Maestría · Hábito establecido"}</span>
+          <span className="font-mono">{state.masteryDays} {state.masteryDays === 1 ? "día" : "días"} en la cima</span>
+          {!compact && <p className="w-full text-muted-foreground">{state.checkedToday ? "Hoy mantuviste tu Mejor versión." : "Mantén tu Mejor versión: marca también hoy."}</p>}
+        </div>
+      )}
 
       {!compact && (
         <>

@@ -1,7 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { sortHabitsForToday } from "./habit-list";
+import { filterHabits, sortHabitsForToday } from "./habit-list";
 
 describe("habit list ordering", () => {
+  const habitsByPhase = [
+    { id: "summit", established: true },
+    { id: "building", established: false },
+    { id: "regressing", established: false },
+  ];
+
+  it("shows every habit in the all filter", () => {
+    expect(filterHabits(habitsByPhase, "all", (h) => h.established)).toEqual(habitsByPhase);
+  });
+
+  it("shows only current best-self habits in the established filter", () => {
+    expect(filterHabits(habitsByPhase, "established", (h) => h.established).map((h) => h.id)).toEqual(["summit"]);
+  });
+
+  it("includes building and regressing habits in the on-the-way filter", () => {
+    expect(filterHabits(habitsByPhase, "building", (h) => h.established).map((h) => h.id)).toEqual(["building", "regressing"]);
+  });
+
   it("puts habits not checked today first and checked habits last", () => {
     const habits = [
       { id: "done-a", checked: true },

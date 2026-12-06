@@ -36,6 +36,10 @@ export function CheckTodayButton({ habit, state, today, size = "default", classN
       const milestone = crossedMilestone(before, after, state.goal);
       if (milestone === "identity") {
         toast.success(`¡Hábito establecido! Ya eres "${habit.identity_label}" 🏆`);
+      } else if (before === state.goal) {
+        toast.success("¡Mantienes tu Mejor versión!", {
+          description: `${state.masteryDays + 1} ${state.masteryDays + 1 === 1 ? "día" : "días"} en la cima · ${habit.name}`,
+        });
       } else if (milestone === "half") {
         toast.success("¡Mitad del camino superada!", {
           description: `Estás a ${state.goal - after} días de "${habit.identity_label}".`,

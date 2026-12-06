@@ -7,7 +7,7 @@ import { HabitList } from "@/components/habit/HabitList";
 import { TugTrack } from "@/components/habit/TugTrack";
 import { Button } from "@/components/ui/button";
 import { computeHabitState } from "@/lib/habit-engine";
-import { sortHabitsForToday } from "@/lib/habit-list";
+import { filterHabits, sortHabitsForToday, type HabitFilter } from "@/lib/habit-list";
 import { habitsQueryOptions } from "@/lib/habits-api";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
@@ -39,6 +39,7 @@ function HabitsPage() {
   const { today, hoursLeft, minutesLeft } = useToday();
   const navigate = useNavigate();
   const [compact, setCompact] = useState(false);
+  const [filter, setFilter] = useState<HabitFilter>("all");
 
   useEffect(() => {
     try {
@@ -78,6 +79,17 @@ function HabitsPage() {
       established: states.filter((state) => state.phase.key === "established").length,
     };
   }, [statesById]);
+
+  const visibleHabits = useMemo(
+    () => filterHabits(orderedHabits, filter, (habit) => statesById.get(habit.id)?.phase.key === "established"),
+    [orderedHabits, filter, statesById],
+  );
+
+  const filters: { key: HabitFilter; label: string; count: number }[] = [
+    { key: "all", label: "Todos", count: habits.length },
+    { key: "building", label: "En camino", count: habits.length - summary.established },
+    { key: "established", label: "Establecidos", count: summary.established },
+  ];
 
   const toggleCompact = () => {
     const next = !compact;
@@ -157,7 +169,14 @@ function HabitsPage() {
         </div>
       ) : (
         <>
-          <div className="mt-6 flex justify-end">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <div role="group" aria-label="Filtrar hábitos" className="grid w-full grid-cols-3 gap-1 rounded-lg border bg-card p-1 sm:w-auto">
+              {filters.map((item) => (
+                <Button key={item.key} type="button" variant={filter === item.key ? "secondary" : "ghost"} size="sm" className="min-w-0 gap-1 px-1.5 text-xs sm:px-3 sm:text-sm" aria-pressed={filter === item.key} onClick={() => setFilter(item.key)}>
+                  {item.label} <span className="font-mono text-muted-foreground">{item.count}</span>
+                </Button>
+              ))}
+            </div>
             <Button
               type="button"
               variant={compact ? "secondary" : "outline"}
@@ -170,7 +189,14 @@ function HabitsPage() {
               {compact ? "Vista normal" : "Vista compacta"}
             </Button>
           </div>
-          <HabitList habits={orderedHabits} statesById={statesById} today={today} compact={compact} />
+          {visibleHabits.length > 0 ? (
+            <HabitList habits={visibleHabits} statesById={statesById} today={today} compact={compact} />
+          ) : (
+            <div className="py-12 text-center" role="status">
+              <p className="font-semibold">{filter === "established" ? "Aún no hay hábitos establecidos" : "Todos tus hábitos están establecidos"}</p>
+              <p className="mt-2 text-sm text-muted-foreground">{filter === "established" ? "Cada día marcado te acerca a tu Mejor versión." : "Sigue marcándolos para mantener tu Mejor versión."}</p>
+            </div>
+          )}
         </>
       )}
     </main>

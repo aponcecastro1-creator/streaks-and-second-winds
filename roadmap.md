@@ -13,3 +13,6 @@
 - [x] Crear siluetas negras y ocultar el lore de los rangos bloqueados.
 - [x] Diseñar formas evolutivas únicas por insignia y selectores individuales de rango.
 - [x] Probar rangos obtenidos, bloqueados y adaptación móvil sin alterar logros.
+- [x] Contar días consecutivos en la cima sin cambiar el balance ni las insignias.
+- [x] Reconocer hábitos establecidos en ambas vistas y añadir filtros Todos, En camino y Establecidos.
+- [x] Verificar mantenimiento, filtros y controles diarios en móvil y escritorio.

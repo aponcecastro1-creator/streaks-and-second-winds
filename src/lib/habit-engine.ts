@@ -124,6 +124,8 @@ export interface HabitState {
   checkedToday: boolean;
   currentStreak: number;
   bestStreak: number;
+  /** Consecutive checked days at +goal; pending today does not increment or reset it. */
+  masteryDays: number;
   checkedDays: number;
   missedDays: number;
   /** Net change over the last 7 days (including today). */
@@ -154,6 +156,7 @@ export function computeHabitState({ startDate, goalDays, checkDates, today }: Ha
   let bestStreak = 0;
   let checkedDays = 0;
   let missedDays = 0;
+  let masteryDays = 0;
 
   const totalDays = daysBetween(startDate, today);
   for (let i = 0; i <= totalDays; i++) {
@@ -166,6 +169,7 @@ export function computeHabitState({ startDate, goalDays, checkDates, today }: Ha
       checkedDays++;
       run++;
       bestStreak = Math.max(bestStreak, run);
+      masteryDays = value === goal ? masteryDays + 1 : 0;
     } else if (isToday) {
       status = "pending";
     } else {
@@ -173,6 +177,7 @@ export function computeHabitState({ startDate, goalDays, checkDates, today }: Ha
       status = "missed";
       missedDays++;
       run = 0;
+      masteryDays = 0;
     }
     points.push({ date, value, status });
   }
@@ -219,6 +224,7 @@ export function computeHabitState({ startDate, goalDays, checkDates, today }: Ha
     checkedToday,
     currentStreak,
     bestStreak,
+    masteryDays,
     checkedDays,
     missedDays,
     weekDelta,

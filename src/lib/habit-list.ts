@@ -1,3 +1,13 @@
+export type HabitFilter = "all" | "building" | "established";
+
+export function filterHabits<T>(
+  habits: readonly T[],
+  filter: HabitFilter,
+  isEstablished: (habit: T) => boolean,
+): T[] {
+  return habits.filter((habit) => filter === "all" || isEstablished(habit) === (filter === "established"));
+}
+
 export function sortHabitsForToday<T>(
   habits: readonly T[],
   isCheckedToday: (habit: T) => boolean,

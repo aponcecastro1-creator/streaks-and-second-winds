@@ -31,6 +31,7 @@ use the editor.
 
 ## Project rules
 - Habit progress is derived, never stored: `src/lib/habit-engine.ts` recomputes the balance from `start_date` + check-in dates on every read (marked day +1, past unmarked day −1, clamped to ±goal), so no scheduled job is needed for the automatic regression.
+- Summit-day counts are derived in the habit engine alongside balance; list filters use the current established phase, so presentation never persists mastery or changes achievement rules.
 - Dates are the user's local calendar day (`YYYY-MM-DD`), computed in the browser; habit pages live under `_authenticated` (client-only) for that reason.
 - Habit data is read/written from the browser client with owner-scoped RLS; there are no server functions for habits.
 - PWA: manifest is hand-written in `public/manifest.json`; `vite-plugin-pwa` (generateSW, `manifest: false`, `injectRegister: null`) only emits `/sw.js`, and `src/lib/pwa-register.ts` is the sole registrar — it refuses dev, iframes and Lovable preview hosts so stale workers never break the preview.
