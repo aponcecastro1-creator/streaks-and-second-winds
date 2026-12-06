@@ -101,7 +101,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[92vh] overflow-x-hidden overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">
             {isEdit ? "Editar hábito" : "Nuevo hábito"}
@@ -195,7 +195,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
 
           <div className="space-y-2">
             <Label>Icono</Label>
-            <div className="grid grid-cols-6 gap-2">
+            <div className="grid grid-cols-4 gap-2 min-[380px]:grid-cols-6">
               {Object.entries(HABIT_ICONS).map(([key, { icon: Icon, label }]) => (
                 <button
                   key={key}

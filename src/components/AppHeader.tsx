@@ -20,20 +20,20 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto grid h-16 max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 sm:flex sm:justify-between sm:gap-4 sm:px-6">
         <Logo />
-        <nav className="flex items-center gap-1 sm:gap-3">
+        <nav className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-3">
           <InstallAppButton />
           <Link
             to="/habitos"
-            className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="shrink-0 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:px-3 sm:text-sm"
             activeProps={{ className: "text-foreground" }}
             activeOptions={{ exact: true }}
           >
             Mis hábitos
           </Link>
           <span className="hidden max-w-48 truncate text-xs text-muted-foreground md:inline">{user.email}</span>
-          <Button variant="ghost" size="sm" onClick={signOut} aria-label="Cerrar sesión">
+          <Button variant="ghost" size="sm" onClick={signOut} aria-label="Cerrar sesión" className="shrink-0 px-2 sm:px-3">
             <LogOut />
             <span className="hidden sm:inline">Salir</span>
           </Button>

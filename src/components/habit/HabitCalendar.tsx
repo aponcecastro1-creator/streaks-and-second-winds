@@ -23,7 +23,7 @@ export function HabitCalendar({ state, today }: { state: HabitState; today: stri
 
   return (
     <div>
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div className="flex max-w-full gap-1.5 overflow-x-auto pb-1 [touch-action:pan-x_pan-y]">
         <div className="mr-1 flex flex-col gap-1.5">
           {WEEKDAYS.map((d) => (
             <div key={d} className="flex h-4 w-3 items-center font-mono text-[10px] text-muted-foreground sm:h-5">

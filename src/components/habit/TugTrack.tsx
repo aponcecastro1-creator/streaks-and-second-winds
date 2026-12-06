@@ -34,18 +34,39 @@ export function TugTrack({
   return (
     <div className="w-full">
       {showLabels && (
-        <div className={cn("mb-3 flex items-end justify-between gap-4", lg ? "text-sm" : "text-xs")}>
+        <div
+          className={cn(
+            "mb-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-3",
+            lg ? "text-sm" : "text-xs",
+          )}
+        >
           <div className="min-w-0">
-            <div className="font-mono text-[10px] uppercase tracking-widest text-regress/80">
+            <div className="truncate font-mono text-[10px] uppercase tracking-widest text-regress/80">
               −{goal} · peor versión
             </div>
-            <div className={cn("truncate font-semibold text-regress", lg && "text-base")}>{counterpartLabel}</div>
+            <div
+              className={cn(
+                "font-semibold text-regress",
+                lg ? "text-base [overflow-wrap:anywhere]" : "truncate",
+              )}
+              title={counterpartLabel}
+            >
+              {counterpartLabel}
+            </div>
           </div>
           <div className="min-w-0 text-right">
-            <div className="font-mono text-[10px] uppercase tracking-widest text-progress/80">
+            <div className="truncate font-mono text-[10px] uppercase tracking-widest text-progress/80">
               +{goal} · mejor versión
             </div>
-            <div className={cn("truncate font-semibold text-progress", lg && "text-base")}>{identityLabel}</div>
+            <div
+              className={cn(
+                "font-semibold text-progress",
+                lg ? "text-base [overflow-wrap:anywhere]" : "truncate",
+              )}
+              title={identityLabel}
+            >
+              {identityLabel}
+            </div>
           </div>
         </div>
       )}

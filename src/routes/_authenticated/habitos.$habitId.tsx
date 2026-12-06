@@ -96,36 +96,38 @@ function HabitDetail() {
   };
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6">
+    <main className="mx-auto w-full max-w-5xl overflow-x-hidden px-4 pb-24 pt-8 sm:px-6">
       <Link
         to="/habitos"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" /> Mis hábitos
+        <ArrowLeft className="h-4 w-4 shrink-0" /> Mis hábitos
       </Link>
 
       {/* Header */}
-      <section className="mt-6 flex flex-wrap items-start justify-between gap-6">
-        <div className="flex items-center gap-4">
+      <section className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-4 min-[420px]:grid-cols-[minmax(0,1fr)_auto] min-[420px]:gap-3 sm:flex sm:flex-wrap sm:justify-between sm:gap-6">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <div
             className={cn(
-              "flex h-14 w-14 items-center justify-center rounded-2xl border",
+              "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border sm:h-14 sm:w-14",
               state.value > 0 && "border-progress/30 bg-progress/10 text-progress",
               state.value < 0 && "border-regress/30 bg-regress/10 text-regress",
               state.value === 0 && "border-midpoint/30 bg-midpoint/10 text-midpoint",
             )}
           >
-            <HabitIcon name={habit.icon} className="h-7 w-7" />
+            <HabitIcon name={habit.icon} className="h-6 w-6 sm:h-7 sm:w-7" />
           </div>
-          <div>
-            <h1 className="text-3xl font-extrabold sm:text-4xl">{habit.name}</h1>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-extrabold [overflow-wrap:anywhere] min-[380px]:text-3xl sm:text-4xl">
+              {habit.name}
+            </h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <PhaseBadge phase={state.phase} />
               <span>Desde el {formatDay(habit.start_date, "d 'de' MMMM yyyy")}</span>
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <HabitFormDialog
             habit={habit}
             trigger={
@@ -195,8 +197,8 @@ function HabitDetail() {
       <section className="mt-10">
         <h2 className="text-2xl font-bold">Dos futuros posibles</h2>
         <p className="mt-1 text-muted-foreground">Lo que pasa si sigues… y lo que pasa si lo dejas hoy.</p>
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <div className="rounded-2xl border border-progress/30 bg-progress/5 p-6">
+        <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
+          <div className="min-w-0 rounded-2xl border border-progress/30 bg-progress/5 p-5 [overflow-wrap:anywhere] sm:p-6">
             <div className="flex items-center gap-2 text-progress">
               <Target className="h-5 w-5" />
               <h3 className="text-lg font-bold">Si continúas</h3>
@@ -218,7 +220,7 @@ function HabitDetail() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-regress/30 bg-regress/5 p-6">
+          <div className="min-w-0 rounded-2xl border border-regress/30 bg-regress/5 p-5 [overflow-wrap:anywhere] sm:p-6">
             <div className="flex items-center gap-2 text-regress">
               <Skull className="h-5 w-5" />
               <h3 className="text-lg font-bold">Si abandonas</h3>
@@ -268,7 +270,7 @@ function HabitDetail() {
       </section>
 
       {/* Chart */}
-      <section className="mt-10 rounded-3xl border bg-card p-5 shadow-card sm:p-6">
+      <section className="mt-10 min-w-0 overflow-hidden rounded-3xl border bg-card p-4 shadow-card sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold">Avance y retroceso</h2>

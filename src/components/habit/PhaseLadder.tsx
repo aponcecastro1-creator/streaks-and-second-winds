@@ -26,26 +26,29 @@ export function PhaseLadder({
               active && p.tone === "midpoint" && "border-midpoint/50 shadow-glow-midpoint",
             )}
           >
-            <div className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2.5">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+              <span className="flex min-w-0 items-center gap-2.5">
                 <span
                   className={cn(
-                    "h-2 w-2 rounded-full",
+                    "h-2 w-2 shrink-0 rounded-full",
                     p.tone === "progress" && "bg-progress",
                     p.tone === "regress" && "bg-regress",
                     p.tone === "midpoint" && "bg-midpoint",
                   )}
                 />
-                <span className="text-sm font-semibold">
+                <span
+                  className="truncate text-sm font-semibold"
+                  title={p.key === "established" ? identity : p.key === "lost" ? counterpart : p.label}
+                >
                   {p.key === "established" ? identity : p.key === "lost" ? counterpart : p.label}
                 </span>
               </span>
-              <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              <span className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                 {active ? "estás aquí" : p.range}
               </span>
             </div>
             {active && (
-              <p className="mt-1 pl-[18px] text-xs text-muted-foreground">
+              <p className="mt-1 pl-[18px] text-xs text-muted-foreground [overflow-wrap:anywhere]">
                 {describePhase(p.key, identity, counterpart)}
               </p>
             )}

@@ -52,17 +52,17 @@ function HabitsPage() {
   }, [habits, today]);
 
   const newHabitButton = (
-    <Button variant="hero" size="lg">
+    <Button variant="hero" size="lg" className="w-full min-[420px]:w-auto">
       <Plus /> Nuevo hábito
     </Button>
   );
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-24 pt-10 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+    <main className="mx-auto w-full max-w-5xl overflow-x-hidden px-4 pb-24 pt-8 sm:px-6 sm:pt-10">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 sm:flex sm:flex-wrap sm:justify-between sm:gap-4">
+        <div className="min-w-0">
           <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Hoy</p>
-          <h1 className="mt-1 text-4xl font-extrabold sm:text-5xl">Tus hábitos</h1>
+          <h1 className="mt-1 truncate text-3xl font-extrabold min-[380px]:text-4xl sm:text-5xl">Tus hábitos</h1>
         </div>
         <HabitFormDialog
           trigger={newHabitButton}

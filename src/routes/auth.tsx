@@ -101,7 +101,7 @@ function AuthPage() {
   };
 
   return (
-    <div className="grid min-h-screen bg-grid lg:grid-cols-2">
+    <div className="grid min-h-screen overflow-x-hidden bg-grid lg:grid-cols-2">
       <div className="relative hidden flex-col justify-between overflow-hidden border-r bg-card/40 p-10 lg:flex">
         <Logo />
         <div className="space-y-8">
@@ -125,7 +125,7 @@ function AuthPage() {
             <div className="space-y-4 rounded-2xl border bg-card p-6 shadow-card">
               <h1 className="text-2xl font-bold">Revisa tu correo</h1>
               <p className="text-sm text-muted-foreground">
-                Enviamos un enlace de confirmación a <span className="text-foreground">{sentTo}</span>. Ábrelo
+                Enviamos un enlace de confirmación a <span className="text-foreground [overflow-wrap:anywhere]">{sentTo}</span>. Ábrelo
                 para activar tu cuenta y empezar.
               </p>
               <Button variant="outline" className="w-full" onClick={() => { setSentTo(null); setMode("signin"); }}>

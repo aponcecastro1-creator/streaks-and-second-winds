@@ -24,10 +24,10 @@ export function HabitCard({ habit, today, index = 0 }: { habit: HabitWithChecks;
 
   return (
     <article
-      className="group animate-rise rounded-2xl border bg-card p-5 shadow-card transition-colors hover:border-foreground/20 sm:p-6"
+      className="group min-w-0 animate-rise overflow-hidden rounded-2xl border bg-card p-4 shadow-card transition-colors hover:border-foreground/20 sm:p-6"
       style={{ animationDelay: `${index * 60}ms` }}
     >
-      <div className="flex items-start justify-between gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 min-[380px]:grid-cols-[minmax(0,1fr)_auto] min-[380px]:gap-3 sm:flex sm:justify-between sm:gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <div
             className={cn(
@@ -40,13 +40,15 @@ export function HabitCard({ habit, today, index = 0 }: { habit: HabitWithChecks;
             <HabitIcon name={habit.icon} className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="truncate text-lg font-bold">{habit.name}</h3>
+            <h3 className="truncate text-lg font-bold" title={habit.name}>
+              {habit.name}
+            </h3>
             <div className="mt-0.5 flex flex-wrap items-center gap-2">
               <PhaseBadge phase={state.phase} />
             </div>
           </div>
         </div>
-        <CheckTodayButton habit={habit} state={state} today={today} className="shrink-0" />
+        <CheckTodayButton habit={habit} state={state} today={today} className="shrink-0 px-3 sm:px-4" />
       </div>
 
       <div className="mt-5">

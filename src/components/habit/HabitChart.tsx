@@ -26,6 +26,8 @@ interface Props {
   counterpartLabel: string;
 }
 
+const chartLabel = (label: string) => (label.length > 34 ? `${label.slice(0, 33)}…` : label);
+
 export function HabitChart({ state, today, identityLabel, counterpartLabel }: Props) {
   const gid = useId().replace(/:/g, "");
   const { value, goal } = state;
