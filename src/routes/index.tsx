@@ -48,7 +48,7 @@ function Landing() {
   className="min-h-screen overflow-x-hidden bg-grid"
   style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <div className="bg-glow">
-        <header className="mx-auto grid h-16 max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 sm:flex sm:justify-between sm:px-6">
+        <header className="sticky top-[env(safe-area-inset-top)] z-30 mx-auto grid h-16 max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b bg-background/80 px-3 backdrop-blur-md sm:flex sm:justify-between sm:px-6">
           <Logo />
           <div className="flex shrink-0 items-center gap-2">
             <InstallAppButton />
