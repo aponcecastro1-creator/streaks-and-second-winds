@@ -103,7 +103,7 @@ function AuthPage() {
   };
 
   return (
-    <div className="grid min-h-screen overflow-x-hidden bg-grid lg:grid-cols-2">
+    <div className="grid min-h-screen overflow-x-hidden bg-grid pt-[env(safe-area-inset-top)] lg:grid-cols-2">
       <div className="relative hidden flex-col justify-between overflow-hidden border-r bg-card/40 p-10 lg:flex">
         <Logo />
         <div className="space-y-8">
