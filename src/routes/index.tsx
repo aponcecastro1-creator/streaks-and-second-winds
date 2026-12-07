@@ -44,7 +44,9 @@ function Landing() {
   const ctaTo = signedIn ? "/habitos" : "/auth";
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-grid">
+    <div
+  className="min-h-screen overflow-x-hidden bg-grid"
+  style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <div className="bg-glow">
         <header className="mx-auto grid h-16 max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 sm:flex sm:justify-between sm:px-6">
           <Logo />
