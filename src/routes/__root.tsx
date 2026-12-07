@@ -1,3 +1,4 @@
+import { startSync } from "@/lib/sync";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -149,6 +150,8 @@ function RootComponent() {
   useEffect(() => {
     void registerServiceWorker();
   }, []);
+
+  useEffect(() => startSync(queryClient), [queryClient]);
 
   useEffect(() => {
     const {

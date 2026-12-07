@@ -1,3 +1,6 @@
+import { toast } from "sonner";
+import { localDb, clearLocalData } from "@/lib/local-db";
+import { syncPending } from "@/lib/sync";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
@@ -20,10 +23,16 @@ export function AppHeader() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  const signOut = async () => {
+    const signOut = async () => {
+    await syncPending();
+    if ((await localDb.outbox.count()) > 0) {
+      toast.error("Tienes cambios sin subir. Conéctate a internet para cerrar sesión.");
+      return;
+    }
     await queryClient.cancelQueries();
     queryClient.clear();
     await supabase.auth.signOut();
+    await clearLocalData();
     navigate({ to: "/auth", replace: true });
   };
 
