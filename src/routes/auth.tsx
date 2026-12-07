@@ -28,8 +28,10 @@ function bounceSessionToNativeApp(session: { access_token: string; refresh_token
 export const Route = createFileRoute("/auth")({
   ssr: false,
   validateSearch: (search: Record<string, unknown>): { redirect?: string; native_bridge?: string } => ({
-    redirect: typeof search["redirect"] === "string" ? search["redirect"] : undefined,
-    native_bridge: search["native_bridge"] !== undefined ? String(search["native_bridge"]) : undefined,
+    ...(typeof search["redirect"] === "string" ? { redirect: search["redirect"] } : {}),
+    ...(search["native_bridge"] !== undefined
+      ? { native_bridge: String(search["native_bridge"]) }
+      : {}),
   }),
   beforeLoad: async ({ search }) => {
     const { data } = await supabase.auth.getSession();
