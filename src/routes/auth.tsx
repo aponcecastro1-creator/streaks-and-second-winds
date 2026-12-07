@@ -2,7 +2,7 @@ import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Logo } from "@/components/Logo";
 import { TugTrack } from "@/components/habit/TugTrack";
@@ -15,15 +15,31 @@ import { safeRedirect } from "@/lib/safe-redirect";
 import { cn } from "@/lib/utils";
 
 const NATIVE_REDIRECT_URL = "com.axel.balance://auth-callback";
+const WEB_BRIDGE_URL = "https://streaks-and-second-winds.lovable.app/auth?native_bridge=1";
+
+function bounceSessionToNativeApp(session: { access_token: string; refresh_token: string }) {
+  const hash = new URLSearchParams({
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+  }).toString();
+  window.location.replace(`${NATIVE_REDIRECT_URL}#${hash}`);
+}
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
-  validateSearch: (search: Record<string, unknown>): { redirect?: string | undefined } => ({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; native_bridge?: string } => ({
     redirect: typeof search["redirect"] === "string" ? search["redirect"] : undefined,
+    native_bridge: search["native_bridge"] !== undefined ? String(search["native_bridge"]) : undefined,
   }),
   beforeLoad: async ({ search }) => {
     const { data } = await supabase.auth.getSession();
-    if (data.session) throw redirect({ href: safeRedirect(search.redirect) });
+    if (data.session) {
+      if (search.native_bridge === "1" && !Capacitor.isNativePlatform() && typeof window !== "undefined") {
+        bounceSessionToNativeApp(data.session);
+        return;
+      }
+      throw redirect({ href: safeRedirect(search.redirect) });
+    }
   },
   head: () => ({
     meta: [
@@ -57,6 +73,31 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [bridgeFallbackUrl, setBridgeFallbackUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (search.native_bridge !== "1" || Capacitor.isNativePlatform()) return;
+
+    const handleSession = (session: { access_token: string; refresh_token: string } | null) => {
+      if (!session) return;
+      const hash = new URLSearchParams({
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+      }).toString();
+      const target = `${NATIVE_REDIRECT_URL}#${hash}`;
+      setBridgeFallbackUrl(target);
+      window.location.replace(target);
+    };
+
+    void supabase.auth.getSession().then(({ data }) => handleSession(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      handleSession(session);
+    });
+
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, [search.native_bridge]);
 
   const goNext = async () => {
     router.history.push(safeRedirect(search.redirect));
@@ -104,7 +145,7 @@ function AuthPage() {
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: "google",
           options: {
-            redirectTo: NATIVE_REDIRECT_URL,
+            redirectTo: WEB_BRIDGE_URL,
             skipBrowserRedirect: true,
           },
         });
@@ -130,6 +171,24 @@ function AuthPage() {
       setBusy(false);
     }
   };
+
+  if (bridgeFallbackUrl) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
+        <Logo />
+        <h1 className="text-xl font-bold">Sesión iniciada</h1>
+        <p className="max-w-xs text-sm text-muted-foreground">
+          Si no vuelves automáticamente a la aplicación, toca el botón de abajo.
+        </p>
+        <a
+          href={bridgeFallbackUrl}
+          className="inline-flex h-11 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground"
+        >
+          Volver a Balance
+        </a>
+      </div>
+    );
+  }
 
   return (
     <div className="grid min-h-dvh overflow-x-hidden bg-grid pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:grid-cols-2">
