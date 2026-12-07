@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { localDb, type OutboxOp } from "./local-db";
 import type { HabitWithChecks } from "./habits-api";
 
+const MAX_RETRIES = 5;
+const SESSION_TIMEOUT_MS = 1500;
 let running: Promise<void> | null = null;
 
 export function syncPending(): Promise<void> {
@@ -14,22 +16,65 @@ export function syncPending(): Promise<void> {
   return running;
 }
 
-async function runSync(): Promise<void> {
-  if (!navigator.onLine) return;
-  for (;;) {
-    const op = await localDb.outbox.orderBy("id").first();
-    if (!op) break;
-    const error = await applyOp(op);
-    if (error) return; // se reintenta en la siguiente sincronización
-    await localDb.outbox.delete(op.id!);
-  }
-  await pullFromServer();
+function isOnline(): boolean {
+  return typeof navigator === "undefined" ? true : navigator.onLine;
 }
 
-async function applyOp(op: OutboxOp): Promise<{ code?: string } | null> {
+export async function getSessionFast(timeoutMs = SESSION_TIMEOUT_MS) {
+  try {
+    return await Promise.race([
+      supabase.auth.getSession(),
+      new Promise<{ data: { session: null } }>((resolve) =>
+        setTimeout(() => resolve({ data: { session: null } }), timeoutMs),
+      ),
+    ]);
+  } catch {
+    return { data: { session: null } };
+  }
+}
+
+async function runSync(): Promise<void> {
+  if (!isOnline()) return;
+
+  const { data: sessionData } = await getSessionFast();
+  if (!sessionData.session) return;
+
+  const ops = await localDb.outbox.orderBy("id").toArray();
+  for (const op of ops) {
+    if (!isOnline()) return;
+    if (op.id == null) continue;
+
+    const error = await applyOp(op, sessionData.session.user.id);
+    if (!error) {
+      await localDb.outbox.delete(op.id);
+      continue;
+    }
+
+    const retries = (op.retries ?? 0) + 1;
+    if (retries >= MAX_RETRIES) {
+      console.warn("[Sync] Dropping operation after max retries:", op, error);
+      await localDb.outbox.delete(op.id);
+    } else {
+      await localDb.outbox.update(op.id, { retries });
+    }
+  }
+
+  if ((await localDb.outbox.count()) === 0 && isOnline()) {
+    await pullFromServer();
+  }
+}
+
+async function applyOp(
+  op: OutboxOp,
+  userId: string,
+): Promise<{ code?: string; message?: string } | null> {
   switch (op.type) {
     case "insert-habit": {
-      const { error } = await supabase.from("habits").insert(op.habit);
+      const payload = {
+        ...op.habit,
+        user_id: op.habit.user_id || userId,
+      };
+      const { error } = await supabase.from("habits").insert(payload);
       if (error && error.code !== "23505") return error;
       return null;
     }
@@ -63,12 +108,18 @@ async function applyOp(op: OutboxOp): Promise<{ code?: string } | null> {
 }
 
 export async function pullFromServer(): Promise<void> {
+  if (!isOnline()) return;
   if ((await localDb.outbox.count()) > 0) return;
+
+  const { data: sessionData } = await getSessionFast();
+  if (!sessionData.session) return;
+
   const { data, error } = await supabase
     .from("habits")
     .select("*, habit_checks(check_date)")
     .order("created_at", { ascending: true });
   if (error || !data) return;
+
   await localDb.transaction("rw", localDb.habits, async () => {
     await localDb.habits.clear();
     await localDb.habits.bulkPut(data as HabitWithChecks[]);
@@ -77,7 +128,7 @@ export async function pullFromServer(): Promise<void> {
 
 export function startSync(queryClient: QueryClient): () => void {
   const refresh = async () => {
-    await syncPending();
+    await syncPending().catch(() => {});
     await queryClient.invalidateQueries({ queryKey: ["habits"] });
   };
   const onVisible = () => {

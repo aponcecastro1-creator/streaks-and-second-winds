@@ -3,7 +3,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import type { Database } from "@/integrations/supabase/types";
 import { localDb, type OutboxPayload } from "./local-db";
 import { localToday } from "./habit-engine";
-import { syncPending } from "./sync";
+import { getSessionFast, syncPending } from "./sync";
 
 export type HabitRow = Database["public"]["Tables"]["habits"]["Row"];
 export type HabitWithChecks = HabitRow & { habit_checks: { check_date: string }[] };
@@ -18,15 +18,19 @@ export interface HabitFormValues {
 }
 
 async function enqueue(op: OutboxPayload): Promise<void> {
-  await localDb.outbox.add({ ...op, createdAt: new Date().toISOString() });
-  void syncPending();
+  await localDb.outbox.add({ ...op, createdAt: new Date().toISOString(), retries: 0 });
+  if (typeof navigator === "undefined" || navigator.onLine) {
+    void syncPending().catch(() => {});
+  }
 }
 
 export const habitsQueryOptions = () =>
   queryOptions({
     queryKey: ["habits"],
     queryFn: async (): Promise<HabitWithChecks[]> => {
-      if (navigator.onLine) await syncPending().catch(() => {});
+      if (typeof navigator !== "undefined" && navigator.onLine) {
+        void syncPending().catch(() => {});
+      }
       return localDb.habits.orderBy("created_at").toArray();
     },
   });
@@ -37,18 +41,26 @@ export function useCreateHabit() {
     mutationFn: async (values: HabitFormValues) => {
       const id = crypto.randomUUID();
       const start_date = localToday();
+      const { data: sessionData } = await getSessionFast(800);
+      const userId = sessionData.session?.user.id ?? "";
+
       await localDb.habits.put({
         ...values,
         id,
         start_date,
         created_at: new Date().toISOString(),
-        user_id: "",
+        user_id: userId,
         habit_checks: [],
       });
-      await enqueue({ type: "insert-habit", habit: { ...values, id, start_date } });
+      await enqueue({
+        type: "insert-habit",
+        habit: { ...values, id, start_date, user_id: userId || undefined },
+      });
       return { id };
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["habits"] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["habits"] });
+    },
   });
 }
 
@@ -59,7 +71,9 @@ export function useUpdateHabit() {
       await localDb.habits.update(id, values);
       await enqueue({ type: "update-habit", habitId: id, values });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["habits"] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["habits"] });
+    },
   });
 }
 
@@ -68,7 +82,6 @@ export function useDeleteHabit() {
   return useMutation({
     mutationFn: async (id: string) => {
       await localDb.habits.delete(id);
-      // Quita los pendientes de ese hábito para no enviar operaciones sobre algo borrado
       await localDb.outbox
         .filter((op) =>
           op.type === "insert-habit" ? op.habit.id === id : "habitId" in op && op.habitId === id,
@@ -76,7 +89,9 @@ export function useDeleteHabit() {
         .delete();
       await enqueue({ type: "delete-habit", habitId: id });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["habits"] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["habits"] });
+    },
   });
 }
 
@@ -104,7 +119,7 @@ export function useToggleCheck() {
         await localDb.habits.update(habitId, { habit_checks });
       }
       await enqueue({ type: "set-check", habitId, date, checked: !checked });
-      await qc.invalidateQueries({ queryKey: ["habits"] });
+      void qc.invalidateQueries({ queryKey: ["habits"] });
     } finally {
       setIsPending(false);
     }

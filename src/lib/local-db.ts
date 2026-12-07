@@ -4,13 +4,17 @@ import type { HabitFormValues, HabitWithChecks } from "./habits-api";
 export type OutboxPayload =
   | {
       type: "insert-habit";
-      habit: HabitFormValues & { id: string; start_date: string };
+      habit: HabitFormValues & { id: string; start_date: string; user_id?: string };
     }
   | { type: "update-habit"; habitId: string; values: HabitFormValues }
   | { type: "delete-habit"; habitId: string }
   | { type: "set-check"; habitId: string; date: string; checked: boolean };
 
-export type OutboxOp = OutboxPayload & { id?: number; createdAt: string };
+export type OutboxOp = OutboxPayload & {
+  id?: number;
+  createdAt: string;
+  retries?: number;
+};
 
 class BalanceDB extends Dexie {
   habits!: Table<HabitWithChecks, string>;
