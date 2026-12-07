@@ -3,6 +3,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { localToday } from "./habit-engine";
+import { localDb } from "./local-db";
 
 export type HabitRow = Database["public"]["Tables"]["habits"]["Row"];
 export type HabitWithChecks = HabitRow & { habit_checks: { check_date: string }[] };
@@ -20,12 +21,21 @@ export const habitsQueryOptions = () =>
   queryOptions({
     queryKey: ["habits"],
     queryFn: async (): Promise<HabitWithChecks[]> => {
-      const { data, error } = await supabase
-        .from("habits")
-        .select("*, habit_checks(check_date)")
-        .order("created_at", { ascending: true });
-      if (error) throw error;
-      return (data ?? []) as HabitWithChecks[];
+      try {
+        const { data, error } = await supabase
+          .from("habits")
+          .select("*, habit_checks(check_date)")
+          .order("created_at", { ascending: true });
+        if (error) throw error;
+        const rows = (data ?? []) as HabitWithChecks[];
+        await localDb.habits.clear();
+        await localDb.habits.bulkPut(rows);
+        return rows;
+      } catch (err) {
+        const cached = await localDb.habits.orderBy("created_at").toArray();
+        if (cached.length > 0) return cached;
+        throw err;
+      }
     },
   });
 
