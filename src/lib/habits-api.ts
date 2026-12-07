@@ -54,7 +54,7 @@ export function useCreateHabit() {
       });
       await enqueue({
         type: "insert-habit",
-        habit: { ...values, id, start_date, user_id: userId || undefined },
+        habit: { ...values, id, start_date, ...(userId ? { user_id: userId } : {}) },
       });
       return { id };
     },
@@ -68,7 +68,9 @@ export function useUpdateHabit() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, values }: { id: string; values: HabitFormValues }) => {
-      await localDb.habits.update(id, values);
+      await localDb.habits.update(id, (habit) => {
+        Object.assign(habit, values);
+      });
       await enqueue({ type: "update-habit", habitId: id, values });
     },
     onSuccess: () => {
