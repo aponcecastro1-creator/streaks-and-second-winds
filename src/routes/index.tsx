@@ -44,9 +44,9 @@ function Landing() {
   const ctaTo = signedIn ? "/habitos" : "/auth";
 
   return (
-        <div className="min-h-screen overflow-x-hidden bg-grid">
+    <div className="min-h-screen overflow-x-hidden bg-grid">
       <div className="bg-glow">
-                <header className="sticky top-0 z-30 box-content mx-auto grid h-16 max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b bg-background/80 pt-[env(safe-area-inset-top)] px-3 backdrop-blur-md sm:flex sm:justify-between sm:px-6">
+        <header className="mx-auto grid h-16 max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 sm:flex sm:justify-between sm:px-6">
           <Logo />
           <div className="flex shrink-0 items-center gap-2">
             <InstallAppButton />

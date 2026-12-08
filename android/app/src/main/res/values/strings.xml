@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">Balance</string>
-    <string name="title_activity_main">Balance</string>
-    <string name="package_name">com.axel.balance</string>
-    <string name="custom_url_scheme">com.axel.balance</string>
-</resources>
