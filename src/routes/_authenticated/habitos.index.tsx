@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Clock, LayoutGrid, List, Plus, Scale } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { HabitFormDialog } from "@/components/habit/HabitFormDialog";
@@ -37,7 +37,6 @@ export const Route = createFileRoute("/_authenticated/habitos/")({
 function HabitsPage() {
   const { data: habits } = useSuspenseQuery(habitsQueryOptions());
   const { today, hoursLeft, minutesLeft } = useToday();
-  const navigate = useNavigate();
   const [compact, setCompact] = useState(false);
   const [filter, setFilter] = useState<HabitFilter>("all");
 
@@ -114,10 +113,7 @@ function HabitsPage() {
           <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Hoy</p>
           <h1 className="mt-1 truncate text-3xl font-extrabold min-[380px]:text-4xl sm:text-5xl">Tus hábitos</h1>
         </div>
-        <HabitFormDialog
-          trigger={newHabitButton}
-          onCreated={(id) => navigate({ to: "/habitos/$habitId", params: { habitId: id } })}
-        />
+        <HabitFormDialog trigger={newHabitButton} />
       </div>
 
       {habits.length > 0 && (
@@ -161,10 +157,7 @@ function HabitsPage() {
             <TugTrack value={0} goal={64} identityLabel="Saber tocar un instrumento" counterpartLabel="Sin talento musical" pending />
           </div>
           <div className="mt-8">
-            <HabitFormDialog
-              trigger={newHabitButton}
-              onCreated={(id) => navigate({ to: "/habitos/$habitId", params: { habitId: id } })}
-            />
+            <HabitFormDialog trigger={newHabitButton} />
           </div>
         </div>
       ) : (
