@@ -45,7 +45,7 @@ function Landing() {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-grid">
-      <div className="bg-glow">
+      <div className="bg-glow pt-[env(safe-area-inset-top)]">
         <header className="mx-auto grid h-16 max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 sm:flex sm:justify-between sm:px-6">
           <Logo />
           <div className="flex shrink-0 items-center gap-2">
@@ -175,6 +175,7 @@ function Rule({
       : tone === "regress"
         ? "bg-regress/10 text-regress border-regress/30"
         : "bg-midpoint/10 text-midpoint border-midpoint/30";
+
   return (
     <div className="rounded-2xl border bg-card p-6">
       <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${toneClass}`}>{icon}</div>

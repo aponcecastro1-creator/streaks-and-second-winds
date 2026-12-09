@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { registerNativeOAuthListener } from "@/lib/native-oauth";
 import { registerServiceWorker } from "@/lib/pwa-register";
 
 import appCss from "../styles.css?url";
@@ -145,11 +146,12 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
-
   useEffect(() => {
     void registerServiceWorker();
   }, []);
-
+  useEffect(() => {
+    return registerNativeOAuthListener();
+  }, []);
   useEffect(() => {
     const {
       data: { subscription },

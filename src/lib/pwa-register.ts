@@ -1,7 +1,9 @@
+import { Capacitor } from "@capacitor/core";
+
 /**
  * The single place that registers the app's service worker (/sw.js).
  * It refuses — and removes any stale registration — in dev, inside iframes,
- * on Lovable preview hosts, and when the URL has ?sw=off.
+ * on Lovable preview hosts, inside Capacitor native apps, and when the URL has ?sw=off.
  */
 const SW_URL = "/sw.js";
 const PROJECT_ID = "465df6ef-d09b-467f-8d2f-930c7ab33e4c";
@@ -42,6 +44,7 @@ async function unregisterAppWorkers() {
 }
 
 export function shouldRegisterServiceWorker(): boolean {
+  if (Capacitor.isNativePlatform()) return false;
   if (!import.meta.env.PROD) return false;
   if (isInIframe()) return false;
   if (isPreviewHost(window.location.hostname.toLowerCase())) return false;

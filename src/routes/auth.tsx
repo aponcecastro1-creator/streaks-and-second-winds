@@ -1,6 +1,7 @@
+import { Capacitor } from "@capacitor/core";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Logo } from "@/components/Logo";
 import { TugTrack } from "@/components/habit/TugTrack";
@@ -9,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { lovable } from "@/integrations/lovable/index";
 import { supabase } from "@/integrations/supabase/client";
+import { startNativeOAuth } from "@/lib/native-oauth";
 import { safeRedirect } from "@/lib/safe-redirect";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +60,18 @@ function AuthPage() {
     router.history.push(safeRedirect(search.redirect));
   };
 
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session) {
+        router.history.push(safeRedirect(search.redirect));
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [router, search.redirect]);
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -70,7 +84,11 @@ function AuthPage() {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/auth` },
+          options: {
+            emailRedirectTo: Capacitor.isNativePlatform()
+              ? "com.balance.habitos://auth-callback"
+              : `${window.location.origin}/auth`,
+          },
         });
         if (error) throw error;
         if (data.session) await goNext();
@@ -91,6 +109,15 @@ function AuthPage() {
   };
 
   const oauth = async (provider: "google" | "lovable") => {
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await startNativeOAuth(provider);
+      } catch {
+        toast.error("No se pudo abrir el inicio de sesión.");
+      }
+      return;
+    }
+
     const result = await lovable.auth.signInWithOAuth(provider, {
       redirect_uri: `${window.location.origin}/auth`,
     });
@@ -116,13 +143,11 @@ function AuthPage() {
         </div>
         <p className="text-sm text-muted-foreground">Marca y avanzas. Olvida y retrocedes.</p>
       </div>
-
       <div className="flex items-center justify-center px-4 py-12 sm:px-8">
         <div className="w-full max-w-sm animate-rise">
           <div className="mb-8 lg:hidden">
             <Logo />
           </div>
-
           {sentTo ? (
             <div className="space-y-4 rounded-2xl border bg-card p-6 shadow-card">
               <h1 className="text-2xl font-bold">Revisa tu correo</h1>
@@ -140,7 +165,6 @@ function AuthPage() {
               <p className="mt-2 text-sm text-muted-foreground">
                 {mode === "signin" ? "Tus hábitos te esperan. ¿Hacia qué lado irá hoy?" : "Empieza en el punto medio. Tú decides el rumbo."}
               </p>
-
               <div className="mt-6 flex rounded-lg border bg-muted p-1">
                 {(["signin", "signup"] as const).map((m) => (
                   <button
@@ -156,7 +180,6 @@ function AuthPage() {
                   </button>
                 ))}
               </div>
-
               <div className="mt-6 space-y-2.5">
                 <Button type="button" variant="google" className="h-10 w-full" onClick={() => oauth("google")}>
                   <GoogleLogo />
@@ -167,11 +190,9 @@ function AuthPage() {
                   Continuar con Lovable
                 </Button>
               </div>
-
               <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
                 <span className="h-px flex-1 bg-border" />o con tu correo<span className="h-px flex-1 bg-border" />
               </div>
-
               <form onSubmit={onSubmit} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="email">Correo</Label>
