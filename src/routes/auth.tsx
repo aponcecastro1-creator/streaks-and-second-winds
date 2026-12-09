@@ -1,5 +1,4 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Logo } from "@/components/Logo";
@@ -90,7 +89,7 @@ function AuthPage() {
     }
   };
 
-  const oauth = async (provider: "google" | "lovable") => {
+  const oauth = async (provider: "google") => {
     const result = await lovable.auth.signInWithOAuth(provider, {
       redirect_uri: `${window.location.origin}/auth`,
     });
@@ -161,10 +160,6 @@ function AuthPage() {
                 <Button type="button" variant="google" className="h-10 w-full" onClick={() => oauth("google")}>
                   <GoogleLogo />
                   Continuar con Google
-                </Button>
-                <Button type="button" variant="outline" className="h-10 w-full" onClick={() => oauth("lovable")}>
-                  <LovableMark className="!size-[18px]" />
-                  Continuar con Lovable
                 </Button>
               </div>
 
