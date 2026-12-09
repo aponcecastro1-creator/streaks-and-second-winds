@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { registerNativeOAuthListener } from "@/lib/native-oauth";
+import { registerOfflineSyncListener } from "@/lib/offline-sync";
 import { registerServiceWorker } from "@/lib/pwa-register";
 
 import appCss from "../styles.css?url";
@@ -152,6 +153,9 @@ function RootComponent() {
   useEffect(() => {
     return registerNativeOAuthListener();
   }, []);
+  useEffect(() => {
+    return registerOfflineSyncListener(queryClient);
+  }, [queryClient]);
   useEffect(() => {
     const {
       data: { subscription },

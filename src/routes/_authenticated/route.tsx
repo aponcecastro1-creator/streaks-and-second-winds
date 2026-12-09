@@ -1,24 +1,50 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { supabase } from "@/integrations/supabase/client";
+import { createFileRoute, Outlet, redirect, useLocation } from "@tanstack/react-router";
 import { AppHeader } from "@/components/AppHeader";
-import { useMenuSwipe } from "@/hooks/use-menu-swipe";
+import { MenuPager } from "@/components/MenuPager";
+import { supabase } from "@/integrations/supabase/client";
+import { isOfflineOrNetworkError } from "@/lib/offline-sync";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const sessionUser = sessionData.session?.user ?? null;
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      if (sessionUser) return { user: sessionUser };
       throw redirect({ to: "/auth", search: { redirect: location.href } });
     }
-    return { user: data.user };
+
+    const { data, error } = await supabase.auth.getUser();
+    if (data.user) {
+      return { user: data.user };
+    }
+
+    if (sessionUser && error && isOfflineOrNetworkError(error)) {
+      return { user: sessionUser };
+    }
+
+    throw redirect({ to: "/auth", search: { redirect: location.href } });
   },
   component: AuthenticatedLayout,
 });
 
 function AuthenticatedLayout() {
-  const swipeHandlers = useMenuSwipe();
+  const { pathname } = useLocation();
+  const normalized = pathname.replace(/\/$/, "");
+  const isMainMenu = normalized === "/habitos" || normalized === "/insignias";
+
+  if (isMainMenu) {
+    return (
+      <div className="flex h-dvh flex-col overflow-hidden bg-glow">
+        <AppHeader />
+        <MenuPager />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen overflow-x-clip bg-glow" {...swipeHandlers}>
+    <div className="min-h-screen overflow-x-clip bg-glow">
       <AppHeader />
       <div className="menu-content">
         <Outlet />

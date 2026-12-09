@@ -31,10 +31,10 @@ export const Route = createFileRoute("/_authenticated/habitos/")({
       <div className="h-40 animate-pulse rounded-2xl bg-card" />
     </main>
   ),
-  component: HabitsPage,
+  component: HabitsView,
 });
 
-function HabitsPage() {
+export function HabitsView() {
   const { data: habits } = useSuspenseQuery(habitsQueryOptions());
   const { today, hoursLeft, minutesLeft } = useToday();
   const navigate = useNavigate();
