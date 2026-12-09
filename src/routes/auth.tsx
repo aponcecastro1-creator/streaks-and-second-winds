@@ -1,6 +1,5 @@
 import { Capacitor } from "@capacitor/core";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Logo } from "@/components/Logo";
@@ -108,7 +107,7 @@ function AuthPage() {
     }
   };
 
-  const oauth = async (provider: "google" | "lovable") => {
+  const oauth = async (provider: "google") => {
     if (Capacitor.isNativePlatform()) {
       try {
         await startNativeOAuth(provider);
@@ -184,10 +183,6 @@ function AuthPage() {
                 <Button type="button" variant="google" className="h-10 w-full" onClick={() => oauth("google")}>
                   <GoogleLogo />
                   Continuar con Google
-                </Button>
-                <Button type="button" variant="outline" className="h-10 w-full" onClick={() => oauth("lovable")}>
-                  <LovableMark className="!size-[18px]" />
-                  Continuar con Lovable
                 </Button>
               </div>
               <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">

@@ -35,10 +35,10 @@ export function HabitCard({ habit, state, today, index = 0, compact = false }: P
           "grid",
           compact
             ? "grid-cols-[minmax(0,1fr)_auto] items-center gap-2"
-            : "grid-cols-[minmax(0,1fr)] items-start gap-4 min-[380px]:grid-cols-[minmax(0,1fr)_auto] min-[380px]:gap-3 sm:flex sm:justify-between sm:gap-4",
+            : "grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3",
         )}
       >
-        <div className="flex min-w-0 items-center gap-3">
+        <div className={cn("flex min-w-0 items-center gap-3", !compact && "col-span-2 items-start")}>
           <div
             className={cn(
               "flex shrink-0 items-center justify-center rounded-xl border",
@@ -50,14 +50,14 @@ export function HabitCard({ habit, state, today, index = 0, compact = false }: P
           >
             <HabitIcon name={habit.icon} className={compact ? "h-4 w-4" : "h-5 w-5"} />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <Link
               to="/habitos/$habitId"
               params={{ habitId: habit.id }}
               className="block min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               aria-label={`Ver evolución de ${habit.name}`}
             >
-              <h3 className={cn("truncate font-bold", compact ? "text-sm" : "text-lg")} title={habit.name}>
+              <h3 className={cn("font-bold", compact ? "truncate text-sm" : "line-clamp-2 break-words [overflow-wrap:anywhere] text-lg")} title={habit.name}>
                 {habit.name}
               </h3>
             </Link>
@@ -76,20 +76,21 @@ export function HabitCard({ habit, state, today, index = 0, compact = false }: P
                 </span>{" "}
                 / {state.goal}
               </div>
-            ) : (
-              <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                <PhaseBadge phase={state.phase} />
-              </div>
-            )}
+            ) : null}
           </div>
         </div>
+        {!compact && (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <PhaseBadge phase={state.phase} />
+          </div>
+        )}
         <CheckTodayButton
           habit={habit}
           state={state}
           today={today}
           className={cn(
             "shrink-0 px-3",
-            compact ? "px-2 text-xs" : "w-full min-[380px]:w-auto sm:px-4",
+            compact ? "px-2 text-xs" : "sm:px-4",
           )}
         />
       </div>
