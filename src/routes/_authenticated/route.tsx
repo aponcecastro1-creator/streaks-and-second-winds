@@ -1,7 +1,7 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { supabase } from "@/integrations/supabase/client";
+import { createFileRoute, Outlet, redirect, useLocation } from "@tanstack/react-router";
 import { AppHeader } from "@/components/AppHeader";
-import { useMenuSwipe } from "@/hooks/use-menu-swipe";
+import { MenuPager } from "@/components/MenuPager";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -16,9 +16,21 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthenticatedLayout() {
-  const swipeHandlers = useMenuSwipe();
+  const { pathname } = useLocation();
+  const normalized = pathname.replace(/\/$/, "");
+  const isMainMenu = normalized === "/habitos" || normalized === "/insignias";
+
+  if (isMainMenu) {
+    return (
+      <div className="flex h-dvh flex-col overflow-hidden bg-glow">
+        <AppHeader />
+        <MenuPager />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen overflow-x-clip bg-glow" {...swipeHandlers}>
+    <div className="min-h-screen overflow-x-clip bg-glow">
       <AppHeader />
       <div className="menu-content">
         <Outlet />
