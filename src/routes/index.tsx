@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { ArrowRight, Check, Minus, Moon, Scale, Target } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { InstallAppButton } from "@/components/InstallAppButton";
@@ -10,6 +10,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { clampValue, describePhase, getPhase } from "@/lib/habit-engine";
 
 export const Route = createFileRoute("/")({
+  ssr: false,
+  beforeLoad: async () => {
+    if (typeof window === "undefined") return;
+    const { data } = await supabase.auth.getSession();
+    if (data.session) {
+      throw redirect({ to: "/habitos", replace: true });
+    }
+  },
   head: () => ({
     meta: [
       { title: "Balance — Hábitos que avanzan o retroceden" },
