@@ -2,6 +2,10 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Suspense, useEffect, useLayoutEffect, useRef, type MouseEvent, type TouchEvent } from "react";
 import { HabitsView } from "@/routes/_authenticated/habitos.index";
 import { BadgesView } from "@/routes/_authenticated/insignias";
+import { TimeView } from "@/routes/_authenticated/tiempo";
+
+const MENU_ROUTES = ["/habitos", "/tiempo", "/insignias"] as const;
+type MenuIndex = 0 | 1 | 2;
 
 const EXCLUDED =
   'input, textarea, select, [role="slider"], [role="dialog"], [role="listbox"], [data-no-swipe], [contenteditable="true"]';
@@ -24,6 +28,13 @@ function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+function getMenuIndex(pathname: string): MenuIndex {
+  const normalized = pathname.replace(/\/$/, "");
+  if (normalized === "/tiempo") return 1;
+  if (normalized === "/insignias") return 2;
+  return 0;
+}
+
 function PagerFallback() {
   return (
     <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
@@ -35,28 +46,27 @@ function PagerFallback() {
 export function MenuPager() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const activeIndex = pathname.replace(/\/$/, "") === "/insignias" ? 1 : 0;
-
+  const activeIndex = getMenuIndex(pathname);
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const firstPaint = useRef(true);
   const suppressClickUntil = useRef(0);
-
   const gesture = useRef<{
     startX: number;
     startY: number;
     startTime: number;
     lastDx: number;
     axis: "pending" | "horizontal" | "vertical";
-    baseIndex: 0 | 1;
+    baseIndex: MenuIndex;
   } | null>(null);
 
-  const snapToIndex = (index: 0 | 1, animate: boolean) => {
+  const snapToIndex = (index: MenuIndex, animate: boolean) => {
     const track = trackRef.current;
     if (!track) return;
     track.style.transition =
       animate && !prefersReducedMotion() ? "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)" : "none";
-    track.style.transform = `translate3d(${index === 0 ? "0%" : "-50%"}, 0, 0)`;
+    const offsetPct = index * -(100 / MENU_ROUTES.length);
+    track.style.transform = `translate3d(${offsetPct}%, 0, 0)`;
   };
 
   useLayoutEffect(() => {
@@ -114,20 +124,21 @@ export function MenuPager() {
     }
 
     if (g.axis !== "horizontal") return;
-
     g.lastDx = dx;
+
     const viewport = viewportRef.current;
     const track = trackRef.current;
     if (!viewport || !track) return;
 
     const width = viewport.clientWidth || window.innerWidth;
-    const basePx = g.baseIndex === 0 ? 0 : -width;
+    const basePx = -g.baseIndex * width;
+    const minPx = -(MENU_ROUTES.length - 1) * width;
     let nextPx = basePx + dx;
 
     if (nextPx > 0) {
       nextPx = nextPx * 0.22;
-    } else if (nextPx < -width) {
-      nextPx = -width + (nextPx + width) * 0.22;
+    } else if (nextPx < minPx) {
+      nextPx = minPx + (nextPx - minPx) * 0.22;
     }
 
     track.style.transition = "none";
@@ -145,16 +156,17 @@ export function MenuPager() {
     const elapsed = Math.max(1, performance.now() - g.startTime);
     const velocity = g.lastDx / elapsed;
 
-    let targetIndex: 0 | 1 = g.baseIndex;
-    if (g.baseIndex === 0 && (g.lastDx < -width * 0.28 || velocity < -0.35)) {
-      targetIndex = 1;
-    } else if (g.baseIndex === 1 && (g.lastDx > width * 0.28 || velocity > 0.35)) {
-      targetIndex = 0;
+    let targetIndex: MenuIndex = g.baseIndex;
+    if (g.baseIndex < 2 && (g.lastDx < -width * 0.28 || velocity < -0.35)) {
+      targetIndex = (g.baseIndex + 1) as MenuIndex;
+    } else if (g.baseIndex > 0 && (g.lastDx > width * 0.28 || velocity > 0.35)) {
+      targetIndex = (g.baseIndex - 1) as MenuIndex;
     }
 
     snapToIndex(targetIndex, true);
+
     if (targetIndex !== activeIndex) {
-      void navigate({ to: targetIndex === 0 ? "/habitos" : "/insignias" });
+      void navigate({ to: MENU_ROUTES[targetIndex] });
     }
   };
 
@@ -174,13 +186,18 @@ export function MenuPager() {
       onTouchCancelCapture={finishGesture}
       onClickCapture={onClickCapture}
     >
-      <div ref={trackRef} className="flex h-full w-[200%] will-change-transform">
-        <div className="h-full w-1/2 shrink-0 overflow-y-auto overscroll-y-contain">
+      <div ref={trackRef} className="flex h-full w-[300%] will-change-transform">
+        <div className="h-full w-1/3 shrink-0 overflow-y-auto overscroll-y-contain">
           <Suspense fallback={<PagerFallback />}>
             <HabitsView />
           </Suspense>
         </div>
-        <div className="h-full w-1/2 shrink-0 overflow-y-auto overscroll-y-contain">
+        <div className="h-full w-1/3 shrink-0 overflow-y-auto overscroll-y-contain">
+          <Suspense fallback={<PagerFallback />}>
+            <TimeView />
+          </Suspense>
+        </div>
+        <div className="h-full w-1/3 shrink-0 overflow-y-auto overscroll-y-contain">
           <Suspense fallback={<PagerFallback />}>
             <BadgesView />
           </Suspense>

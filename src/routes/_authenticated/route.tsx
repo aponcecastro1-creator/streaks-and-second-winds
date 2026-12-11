@@ -18,7 +18,8 @@ export const Route = createFileRoute("/_authenticated")({
 function AuthenticatedLayout() {
   const { pathname } = useLocation();
   const normalized = pathname.replace(/\/$/, "");
-  const isMainMenu = normalized === "/habitos" || normalized === "/insignias";
+  const isMainMenu =
+    normalized === "/habitos" || normalized === "/tiempo" || normalized === "/insignias";
 
   if (isMainMenu) {
     return (

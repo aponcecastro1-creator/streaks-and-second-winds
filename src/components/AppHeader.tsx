@@ -8,7 +8,7 @@ import { Logo } from "./Logo";
 import { HabitGuideButton } from "./HabitGuideButton";
 
 const navItem =
-  "inline-flex min-h-9 shrink-0 touch-manipulation items-center justify-center rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-sm";
+  "inline-flex min-h-9 shrink-0 touch-manipulation items-center justify-center rounded-full px-2 text-[11px] font-semibold whitespace-nowrap transition-colors sm:px-3.5 sm:text-sm";
 const navItemActive = "bg-background text-foreground shadow-sm ring-1 ring-border";
 const navItemInactive = "text-muted-foreground hover:text-foreground";
 
@@ -26,17 +26,26 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-30 shrink-0 border-b bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-6">
         <Logo compactOnMobile />
-        <nav className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-3" aria-label="Secciones">
-          <div className="flex items-center gap-1 rounded-full border border-border/70 bg-muted/50 p-1">
+        <nav className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-3" aria-label="Secciones">
+          <div className="flex items-center gap-0.5 rounded-full border border-border/70 bg-muted/50 p-1 sm:gap-1">
             <Link
               to="/habitos"
               className={navItem}
               activeProps={{ className: navItemActive }}
               inactiveProps={{ className: navItemInactive }}
             >
-              Mis hábitos
+              <span className="sm:hidden">Hábitos</span>
+              <span className="hidden sm:inline">Mis hábitos</span>
+            </Link>
+            <Link
+              to="/tiempo"
+              className={navItem}
+              activeProps={{ className: navItemActive }}
+              inactiveProps={{ className: navItemInactive }}
+            >
+              Tiempo
             </Link>
             <Link
               to="/insignias"
@@ -44,7 +53,8 @@ export function AppHeader() {
               activeProps={{ className: navItemActive }}
               inactiveProps={{ className: navItemInactive }}
             >
-              Mis Insignias
+              <span className="sm:hidden">Insignias</span>
+              <span className="hidden sm:inline">Mis Insignias</span>
             </Link>
           </div>
           <HabitGuideButton />

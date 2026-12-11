@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      focus_sessions: {
+        Row: {
+          completed_at: string
+          duration_seconds: number
+          habit_id: string | null
+          id: string
+          label: string | null
+          mode: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string
+          duration_seconds: number
+          habit_id?: string | null
+          id?: string
+          label?: string | null
+          mode: string
+          user_id?: string
+        }
+        Update: {
+          completed_at?: string
+          duration_seconds?: number
+          habit_id?: string | null
+          id?: string
+          label?: string | null
+          mode?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "focus_sessions_habit_id_fkey"
+            columns: ["habit_id"]
+            isOneToOne: false
+            referencedRelation: "habits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       habit_checks: {
         Row: {
           check_date: string

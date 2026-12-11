@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedInsigniasRouteImport } from './routes/_authenticated/insignias'
+import { Route as AuthenticatedTiempoRouteImport } from './routes/_authenticated/tiempo'
 import { Route as AuthenticatedHabitosIndexRouteImport } from './routes/_authenticated/habitos.index'
 import { Route as AuthenticatedHabitosHabitIdRouteImport } from './routes/_authenticated/habitos.$habitId'
 
@@ -35,6 +36,11 @@ const AuthenticatedInsigniasRoute = AuthenticatedInsigniasRouteImport.update({
   path: '/insignias',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTiempoRoute = AuthenticatedTiempoRouteImport.update({
+  id: '/tiempo',
+  path: '/tiempo',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHabitosIndexRoute =
   AuthenticatedHabitosIndexRouteImport.update({
     id: '/habitos/',
@@ -52,6 +58,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/insignias': typeof AuthenticatedInsigniasRoute
+  '/tiempo': typeof AuthenticatedTiempoRoute
   '/habitos/$habitId': typeof AuthenticatedHabitosHabitIdRoute
   '/habitos/': typeof AuthenticatedHabitosIndexRoute
 }
@@ -59,6 +66,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/insignias': typeof AuthenticatedInsigniasRoute
+  '/tiempo': typeof AuthenticatedTiempoRoute
   '/habitos/$habitId': typeof AuthenticatedHabitosHabitIdRoute
   '/habitos': typeof AuthenticatedHabitosIndexRoute
 }
@@ -68,20 +76,24 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/_authenticated/insignias': typeof AuthenticatedInsigniasRoute
+  '/_authenticated/tiempo': typeof AuthenticatedTiempoRoute
   '/_authenticated/habitos/$habitId': typeof AuthenticatedHabitosHabitIdRoute
   '/_authenticated/habitos/': typeof AuthenticatedHabitosIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/insignias' | '/habitos/$habitId' | '/habitos/'
+  fullPaths:
+    '/' | '/auth' | '/insignias' | '/tiempo' | '/habitos/$habitId' | '/habitos/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/insignias' | '/habitos/$habitId' | '/habitos'
+  to:
+    '/' | '/auth' | '/insignias' | '/tiempo' | '/habitos/$habitId' | '/habitos'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
     | '/_authenticated/insignias'
+    | '/_authenticated/tiempo'
     | '/_authenticated/habitos/$habitId'
     | '/_authenticated/habitos/'
   fileRoutesById: FileRoutesById
@@ -122,6 +134,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedInsigniasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/tiempo': {
+      id: '/_authenticated/tiempo'
+      path: '/tiempo'
+      fullPath: '/tiempo'
+      preLoaderRoute: typeof AuthenticatedTiempoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/habitos/': {
       id: '/_authenticated/habitos/'
       path: '/habitos'
@@ -141,12 +160,14 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedInsigniasRoute: typeof AuthenticatedInsigniasRoute
+  AuthenticatedTiempoRoute: typeof AuthenticatedTiempoRoute
   AuthenticatedHabitosHabitIdRoute: typeof AuthenticatedHabitosHabitIdRoute
   AuthenticatedHabitosIndexRoute: typeof AuthenticatedHabitosIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInsigniasRoute: AuthenticatedInsigniasRoute,
+  AuthenticatedTiempoRoute: AuthenticatedTiempoRoute,
   AuthenticatedHabitosHabitIdRoute: AuthenticatedHabitosHabitIdRoute,
   AuthenticatedHabitosIndexRoute: AuthenticatedHabitosIndexRoute,
 }
