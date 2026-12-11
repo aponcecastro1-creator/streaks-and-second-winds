@@ -33,11 +33,13 @@ export const focusSessionsQueryOptions = () =>
 
       try {
         await syncOfflineQueue();
+        const yearStartIso = new Date(new Date().getFullYear(), 0, 1).toISOString();
         const { data, error } = await supabase
           .from("focus_sessions")
           .select("*")
+          .gte("completed_at", yearStartIso)
           .order("completed_at", { ascending: false })
-          .limit(200);
+          .limit(2000);
         if (error) throw error;
         const rows = (data ?? []) as FocusSessionRow[];
         if (userId) saveOfflineFocusSessions(userId, rows);

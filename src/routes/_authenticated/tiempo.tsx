@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
+import { FocusChart } from "@/components/focus/FocusChart";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -405,11 +406,6 @@ export function TimeView() {
     [sessions, today],
   );
 
-  const todayTotalSeconds = useMemo(
-    () => todaySessions.reduce((acc, s) => acc + s.duration_seconds, 0),
-    [todaySessions],
-  );
-
   return (
     <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-10">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -727,7 +723,7 @@ export function TimeView() {
                 </Select>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/50 px-3 py-2 sm:self-end sm:h-9">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/50 px-3 py-2 sm:h-9 sm:self-end">
                 <Label
                   htmlFor="focus-vibrate"
                   className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium"
@@ -816,25 +812,8 @@ export function TimeView() {
         )}
       </section>
 
-      {/* Daily Summary */}
-      <section className="mt-6 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border bg-card p-5 shadow-card">
-          <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
-            Tiempo enfocado hoy
-          </p>
-          <p className="mt-2 font-mono text-3xl font-bold text-progress">
-            {todayTotalSeconds > 0 ? formatDurationLabel(todayTotalSeconds) : "0 min"}
-          </p>
-        </div>
-        <div className="rounded-2xl border bg-card p-5 shadow-card">
-          <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
-            Sesiones completadas hoy
-          </p>
-          <p className="mt-2 font-mono text-3xl font-bold text-midpoint">
-            {todaySessions.length}
-          </p>
-        </div>
-      </section>
+      {/* Focus Progress Chart: Hoy / Semana / Mes / Año */}
+      <FocusChart sessions={sessions} today={today} />
 
       {/* Today's Sessions List */}
       <section className="mt-6 rounded-2xl border bg-card p-5 shadow-card">
