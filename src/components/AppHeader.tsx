@@ -8,7 +8,7 @@ import { Logo } from "./Logo";
 import { HabitGuideButton } from "./HabitGuideButton";
 
 const navItem =
-  "inline-flex min-h-9 shrink-0 touch-manipulation items-center justify-center rounded-full px-2 text-[11px] font-semibold whitespace-nowrap transition-colors sm:px-3.5 sm:text-sm";
+  "inline-flex min-h-9 shrink-0 touch-manipulation items-center justify-center rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors md:px-3.5 md:text-sm";
 const navItemActive = "bg-background text-foreground shadow-sm ring-1 ring-border";
 const navItemInactive = "text-muted-foreground hover:text-foreground";
 
@@ -26,18 +26,17 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-30 shrink-0 border-b bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-6">
-        <Logo compactOnMobile />
-        <nav className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-3" aria-label="Secciones">
-          <div className="flex items-center gap-0.5 rounded-full border border-border/70 bg-muted/50 p-1 sm:gap-1">
+      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
+        <Logo />
+        <nav className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5" aria-label="Secciones">
+          <div className="hidden items-center gap-1 rounded-full border border-border/70 bg-muted/50 p-1 sm:flex">
             <Link
               to="/habitos"
               className={navItem}
               activeProps={{ className: navItemActive }}
               inactiveProps={{ className: navItemInactive }}
             >
-              <span className="sm:hidden">Hábitos</span>
-              <span className="hidden sm:inline">Mis hábitos</span>
+              Mis hábitos
             </Link>
             <Link
               to="/tiempo"
@@ -48,18 +47,25 @@ export function AppHeader() {
               Tiempo
             </Link>
             <Link
+              to="/finanzas"
+              className={navItem}
+              activeProps={{ className: navItemActive }}
+              inactiveProps={{ className: navItemInactive }}
+            >
+              Finanzas
+            </Link>
+            <Link
               to="/insignias"
               className={navItem}
               activeProps={{ className: navItemActive }}
               inactiveProps={{ className: navItemInactive }}
             >
-              <span className="sm:hidden">Insignias</span>
-              <span className="hidden sm:inline">Mis Insignias</span>
+              Mis Insignias
             </Link>
           </div>
           <HabitGuideButton />
           <InstallAppButton />
-          <span className="hidden max-w-48 truncate text-xs text-muted-foreground md:inline">
+          <span className="hidden max-w-44 truncate text-xs text-muted-foreground lg:inline">
             {user.email}
           </span>
           <Button

@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, redirect, useLocation } from "@tanstack/react-router";
 import { AppHeader } from "@/components/AppHeader";
 import { MenuPager } from "@/components/MenuPager";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { supabase } from "@/integrations/supabase/client";
 import { isOfflineOrNetworkError } from "@/lib/offline-sync";
 
@@ -33,13 +34,17 @@ function AuthenticatedLayout() {
   const { pathname } = useLocation();
   const normalized = pathname.replace(/\/$/, "");
   const isMainMenu =
-    normalized === "/habitos" || normalized === "/tiempo" || normalized === "/insignias";
+    normalized === "/habitos" ||
+    normalized === "/tiempo" ||
+    normalized === "/finanzas" ||
+    normalized === "/insignias";
 
   if (isMainMenu) {
     return (
       <div className="flex h-dvh flex-col overflow-hidden bg-glow">
         <AppHeader />
         <MenuPager />
+        <MobileBottomNav />
       </div>
     );
   }

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AuthenticatedFinanzasRouteImport } from './routes/_authenticated/finanzas'
 import { Route as AuthenticatedInsigniasRouteImport } from './routes/_authenticated/insignias'
 import { Route as AuthenticatedTiempoRouteImport } from './routes/_authenticated/tiempo'
 import { Route as AuthenticatedHabitosIndexRouteImport } from './routes/_authenticated/habitos.index'
@@ -30,6 +31,11 @@ const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedFinanzasRoute = AuthenticatedFinanzasRouteImport.update({
+  id: '/finanzas',
+  path: '/finanzas',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedInsigniasRoute = AuthenticatedInsigniasRouteImport.update({
   id: '/insignias',
@@ -57,6 +63,7 @@ const AuthenticatedHabitosHabitIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/finanzas': typeof AuthenticatedFinanzasRoute
   '/insignias': typeof AuthenticatedInsigniasRoute
   '/tiempo': typeof AuthenticatedTiempoRoute
   '/habitos/$habitId': typeof AuthenticatedHabitosHabitIdRoute
@@ -65,6 +72,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/finanzas': typeof AuthenticatedFinanzasRoute
   '/insignias': typeof AuthenticatedInsigniasRoute
   '/tiempo': typeof AuthenticatedTiempoRoute
   '/habitos/$habitId': typeof AuthenticatedHabitosHabitIdRoute
@@ -75,6 +83,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_authenticated/finanzas': typeof AuthenticatedFinanzasRoute
   '/_authenticated/insignias': typeof AuthenticatedInsigniasRoute
   '/_authenticated/tiempo': typeof AuthenticatedTiempoRoute
   '/_authenticated/habitos/$habitId': typeof AuthenticatedHabitosHabitIdRoute
@@ -83,15 +92,28 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/auth' | '/insignias' | '/tiempo' | '/habitos/$habitId' | '/habitos/'
+    | '/'
+    | '/auth'
+    | '/finanzas'
+    | '/insignias'
+    | '/tiempo'
+    | '/habitos/$habitId'
+    | '/habitos/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/auth' | '/insignias' | '/tiempo' | '/habitos/$habitId' | '/habitos'
+    | '/'
+    | '/auth'
+    | '/finanzas'
+    | '/insignias'
+    | '/tiempo'
+    | '/habitos/$habitId'
+    | '/habitos'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/_authenticated/finanzas'
     | '/_authenticated/insignias'
     | '/_authenticated/tiempo'
     | '/_authenticated/habitos/$habitId'
@@ -127,6 +149,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/finanzas': {
+      id: '/_authenticated/finanzas'
+      path: '/finanzas'
+      fullPath: '/finanzas'
+      preLoaderRoute: typeof AuthenticatedFinanzasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/insignias': {
       id: '/_authenticated/insignias'
       path: '/insignias'
@@ -159,6 +188,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedFinanzasRoute: typeof AuthenticatedFinanzasRoute
   AuthenticatedInsigniasRoute: typeof AuthenticatedInsigniasRoute
   AuthenticatedTiempoRoute: typeof AuthenticatedTiempoRoute
   AuthenticatedHabitosHabitIdRoute: typeof AuthenticatedHabitosHabitIdRoute
@@ -166,6 +196,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedFinanzasRoute: AuthenticatedFinanzasRoute,
   AuthenticatedInsigniasRoute: AuthenticatedInsigniasRoute,
   AuthenticatedTiempoRoute: AuthenticatedTiempoRoute,
   AuthenticatedHabitosHabitIdRoute: AuthenticatedHabitosHabitIdRoute,

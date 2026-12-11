@@ -8,9 +8,18 @@ import type { HabitFormValues, HabitWithChecks } from "./habits-api";
 
 export type FocusMode = "timer" | "stopwatch";
 export type FocusSessionRow = Database["public"]["Tables"]["focus_sessions"]["Row"];
+export type FinanceTransactionType =
+  | "expense_necessary"
+  | "expense_impulse"
+  | "income"
+  | "savings";
+export type FinanceTransactionRow = Database["public"]["Tables"]["finance_transactions"]["Row"];
+export type FinanceSettingsRow = Database["public"]["Tables"]["finance_settings"]["Row"];
 
 const CACHE_PREFIX = "balance:offline:habits:";
 const FOCUS_CACHE_PREFIX = "balance:offline:focus:";
+const FINANCE_TX_CACHE_PREFIX = "balance:offline:finance-tx:";
+const FINANCE_SETTINGS_CACHE_PREFIX = "balance:offline:finance-settings:";
 const QUEUE_PREFIX = "balance:offline:queue:";
 
 export type OfflineMutation =
@@ -56,6 +65,32 @@ export type OfflineMutation =
       id: string;
       type: "deleteFocusSession";
       sessionId: string;
+    }
+  | {
+      id: string;
+      type: "createFinanceTx";
+      localId: string;
+      amount: number;
+      txType: FinanceTransactionType;
+      category: string;
+      description: string;
+      transaction_date: string;
+      created_at: string;
+      user_id: string;
+    }
+  | {
+      id: string;
+      type: "deleteFinanceTx";
+      txId: string;
+    }
+  | {
+      id: string;
+      type: "upsertFinanceSettings";
+      daily_budget: number;
+      monthly_savings_goal: number;
+      currency_symbol: string;
+      updated_at: string;
+      user_id: string;
     };
 
 let activeSync: Promise<number> | null = null;
@@ -122,6 +157,28 @@ export function readOfflineFocusSessions(userId: string): FocusSessionRow[] {
 
 export function saveOfflineFocusSessions(userId: string, sessions: FocusSessionRow[]): void {
   writeJson(`${FOCUS_CACHE_PREFIX}${userId}`, sessions);
+}
+
+export function readOfflineFinanceTransactions(userId: string): FinanceTransactionRow[] {
+  return readJson<FinanceTransactionRow[]>(`${FINANCE_TX_CACHE_PREFIX}${userId}`, []);
+}
+
+export function saveOfflineFinanceTransactions(
+  userId: string,
+  transactions: FinanceTransactionRow[],
+): void {
+  writeJson(`${FINANCE_TX_CACHE_PREFIX}${userId}`, transactions);
+}
+
+export function readOfflineFinanceSettings(userId: string): FinanceSettingsRow | null {
+  return readJson<FinanceSettingsRow | null>(`${FINANCE_SETTINGS_CACHE_PREFIX}${userId}`, null);
+}
+
+export function saveOfflineFinanceSettings(
+  userId: string,
+  settings: FinanceSettingsRow,
+): void {
+  writeJson(`${FINANCE_SETTINGS_CACHE_PREFIX}${userId}`, settings);
 }
 
 export function readOfflineQueue(userId: string): OfflineMutation[] {
@@ -313,6 +370,104 @@ export function deleteFocusSessionOffline(userId: string, sessionId: string): vo
   notifyOfflineQueued();
 }
 
+export function createFinanceTransactionOffline(
+  userId: string,
+  input: {
+    amount: number;
+    type: FinanceTransactionType;
+    category: string;
+    description: string;
+    transaction_date: string;
+  },
+): FinanceTransactionRow {
+  const localId = uid();
+  const createdAt = new Date().toISOString();
+  const tx: FinanceTransactionRow = {
+    id: localId,
+    user_id: userId,
+    amount: input.amount,
+    type: input.type,
+    category: input.category,
+    description: input.description,
+    transaction_date: input.transaction_date,
+    created_at: createdAt,
+  };
+
+  const transactions = [tx, ...readOfflineFinanceTransactions(userId)];
+  saveOfflineFinanceTransactions(userId, transactions);
+
+  const queue = readOfflineQueue(userId);
+  queue.push({
+    id: uid(),
+    type: "createFinanceTx",
+    localId,
+    amount: input.amount,
+    txType: input.type,
+    category: input.category,
+    description: input.description,
+    transaction_date: input.transaction_date,
+    created_at: createdAt,
+    user_id: userId,
+  });
+  saveOfflineQueue(userId, queue);
+  notifyOfflineQueued();
+  return tx;
+}
+
+export function deleteFinanceTransactionOffline(userId: string, txId: string): void {
+  const transactions = readOfflineFinanceTransactions(userId).filter((t) => t.id !== txId);
+  saveOfflineFinanceTransactions(userId, transactions);
+
+  let queue = readOfflineQueue(userId);
+  const wasCreatedOffline = queue.some((op) => op.type === "createFinanceTx" && op.localId === txId);
+  queue = queue.filter((op) => {
+    if (op.type === "createFinanceTx") return op.localId !== txId;
+    if (op.type === "deleteFinanceTx") return op.txId !== txId;
+    return true;
+  });
+
+  if (!wasCreatedOffline) {
+    queue.push({ id: uid(), type: "deleteFinanceTx", txId });
+  }
+  saveOfflineQueue(userId, queue);
+  notifyOfflineQueued();
+}
+
+export function upsertFinanceSettingsOffline(
+  userId: string,
+  values: {
+    daily_budget: number;
+    monthly_savings_goal: number;
+    currency_symbol: string;
+  },
+): FinanceSettingsRow {
+  const updatedAt = new Date().toISOString();
+  const existing = readOfflineFinanceSettings(userId);
+  const next: FinanceSettingsRow = {
+    id: existing?.id ?? uid(),
+    user_id: userId,
+    daily_budget: values.daily_budget,
+    monthly_savings_goal: values.monthly_savings_goal,
+    currency_symbol: values.currency_symbol,
+    updated_at: updatedAt,
+  };
+  saveOfflineFinanceSettings(userId, next);
+
+  const queue = readOfflineQueue(userId).filter((op) => op.type !== "upsertFinanceSettings");
+  queue.push({
+    id: uid(),
+    type: "upsertFinanceSettings",
+    daily_budget: values.daily_budget,
+    monthly_savings_goal: values.monthly_savings_goal,
+    currency_symbol: values.currency_symbol,
+    updated_at: updatedAt,
+    user_id: userId,
+  });
+  saveOfflineQueue(userId, queue);
+  notifyOfflineQueued();
+  return next;
+}
+
 function replaceHabitIdInQueueAndCache(userId: string, oldId: string, newId: string): void {
   const habits = readOfflineHabits(userId).map((h) => (h.id === oldId ? { ...h, id: newId } : h));
   saveOfflineHabits(userId, habits);
@@ -341,6 +496,21 @@ function replaceFocusSessionIdInQueueAndCache(userId: string, oldId: string, new
   const queue = readOfflineQueue(userId).map((op) => {
     if (op.type === "deleteFocusSession" && op.sessionId === oldId) {
       return { ...op, sessionId: newId };
+    }
+    return op;
+  });
+  saveOfflineQueue(userId, queue);
+}
+
+function replaceFinanceTxIdInQueueAndCache(userId: string, oldId: string, newId: string): void {
+  const transactions = readOfflineFinanceTransactions(userId).map((t) =>
+    t.id === oldId ? { ...t, id: newId } : t,
+  );
+  saveOfflineFinanceTransactions(userId, transactions);
+
+  const queue = readOfflineQueue(userId).map((op) => {
+    if (op.type === "deleteFinanceTx" && op.txId === oldId) {
+      return { ...op, txId: newId };
     }
     return op;
   });
@@ -414,6 +584,41 @@ export async function syncOfflineQueue(queryClient?: QueryClient): Promise<numbe
         } else if (op.type === "deleteFocusSession") {
           const { error } = await supabase.from("focus_sessions").delete().eq("id", op.sessionId);
           if (error) throw error;
+        } else if (op.type === "createFinanceTx") {
+          const { data, error } = await supabase
+            .from("finance_transactions")
+            .insert({
+              amount: op.amount,
+              type: op.txType,
+              category: op.category,
+              description: op.description,
+              transaction_date: op.transaction_date,
+              created_at: op.created_at,
+            })
+            .select("id")
+            .single();
+          if (error) throw error;
+          if (data?.id && data.id !== op.localId) {
+            replaceFinanceTxIdInQueueAndCache(userId, op.localId, data.id);
+          }
+        } else if (op.type === "deleteFinanceTx") {
+          const { error } = await supabase
+            .from("finance_transactions")
+            .delete()
+            .eq("id", op.txId);
+          if (error) throw error;
+        } else if (op.type === "upsertFinanceSettings") {
+          const { error } = await supabase.from("finance_settings").upsert(
+            {
+              user_id: op.user_id,
+              daily_budget: op.daily_budget,
+              monthly_savings_goal: op.monthly_savings_goal,
+              currency_symbol: op.currency_symbol,
+              updated_at: op.updated_at,
+            },
+            { onConflict: "user_id" },
+          );
+          if (error) throw error;
         }
 
         const remaining = readOfflineQueue(userId).filter((item) => item.id !== op.id);
@@ -434,6 +639,8 @@ export async function syncOfflineQueue(queryClient?: QueryClient): Promise<numbe
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ["habits"] }),
           queryClient.invalidateQueries({ queryKey: ["focus-sessions"] }),
+          queryClient.invalidateQueries({ queryKey: ["finance-transactions"] }),
+          queryClient.invalidateQueries({ queryKey: ["finance-settings"] }),
         ]);
       }
       toast.success(
