@@ -10,17 +10,26 @@ import {
   Pause,
   Play,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
   Square,
   Timer,
   Trash2,
   Vibrate,
   Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { toast } from "sonner";
 import { FocusChart } from "@/components/focus/FocusChart";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -31,12 +40,23 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { playCompletionSound, prepareCompletionSound } from "@/lib/completion-sound";
 import {
+  cancelNativeTimerAlarm,
+  isFocusAlarmRinging,
   loadFocusAlertSettings,
-  playFocusAlert,
+  openBatteryOptimizationPermissionSettings,
+  openExactAlarmPermissionSettings,
+  openFullScreenPermissionSettings,
   prepareFocusAlert,
+  requestNativeNotificationPermission,
   saveCustomAudioFile,
   saveFocusAlertSettings,
+  scheduleNativeTimerAlarm,
+  startFocusAlert,
+  stopFocusAlert,
+  subscribeFocusAlarmRinging,
+  syncNativeFocusAlarmState,
   type FocusAlertSettings,
   type FocusSoundPreset,
 } from "@/lib/focus-alerts";
@@ -46,7 +66,6 @@ import {
   useDeleteFocusSession,
 } from "@/lib/focus-api";
 import {
-  createInitialFocusTimerState,
   FOCUS_PRESETS_MIN,
   formatClock,
   formatDurationLabel,
@@ -113,6 +132,20 @@ export function TimeView() {
   const [alertSettings, setAlertSettings] = useState<FocusAlertSettings>(() =>
     loadFocusAlertSettings(),
   );
+  const [isAlarmRinging, setIsAlarmRinging] = useState(() => isFocusAlarmRinging());
+  const [alarmContextLabel, setAlarmContextLabel] = useState<string>(
+    "Tu temporizador de enfoque ha finalizado.",
+  );
+  const [scheduledAlarmInfo, setScheduledAlarmInfo] = useState<{
+    triggerAtMs: number;
+    exact: boolean;
+  } | null>(null);
+  const [nativePermissions, setNativePermissions] = useState({
+    notificationsAllowed: true,
+    exactAlarmAllowed: true,
+    batteryUnrestricted: true,
+    fullScreenAllowed: true,
+  });
   const [now, setNow] = useState(() => Date.now());
   const [customMinutes, setCustomMinutes] = useState(() =>
     String(Math.max(1, Math.round(loadFocusTimerState().targetMs / 60_000))),
@@ -128,7 +161,6 @@ export function TimeView() {
   const lastCompletedStartRef = useRef<number | null>(null);
 
   const habitsById = useMemo(() => new Map(habits.map((h) => [h.id, h] as const)), [habits]);
-
   const habitsByIdRef = useRef(habitsById);
   habitsByIdRef.current = habitsById;
 
@@ -166,13 +198,52 @@ export function TimeView() {
     [],
   );
 
+  const refreshNativeStatus = useCallback(async () => {
+    const status = await syncNativeFocusAlarmState();
+    if (status) {
+      setNativePermissions({
+        notificationsAllowed: status.notificationsAllowed,
+        exactAlarmAllowed: status.exactAlarmAllowed,
+        batteryUnrestricted: status.batteryUnrestricted,
+        fullScreenAllowed: status.fullScreenAllowed,
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeFocusAlarmRinging(setIsAlarmRinging);
+    void refreshNativeStatus();
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshNativeStatus();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    const appListenerPromise = Capacitor.isNativePlatform()
+      ? App.addListener("appStateChange", ({ isActive }) => {
+          if (isActive) {
+            void refreshNativeStatus();
+          }
+        })
+      : null;
+
+    return () => {
+      unsub();
+      document.removeEventListener("visibilitychange", onVisible);
+      if (appListenerPromise) {
+        void appListenerPromise.then((handle) => handle.remove());
+      }
+    };
+  }, [refreshNativeStatus]);
+
   const finalizeSession = useCallback(
-    async (snapshot: FocusTimerState, durationSeconds: number) => {
+    async (snapshot: FocusTimerState, durationSeconds: number, shouldRingAlarm: boolean) => {
       if (completingRef.current) return;
       if (snapshot.startedAt !== null && lastCompletedStartRef.current === snapshot.startedAt) {
         return;
       }
-
       completingRef.current = true;
       if (snapshot.startedAt !== null) {
         lastCompletedStartRef.current = snapshot.startedAt;
@@ -187,14 +258,31 @@ export function TimeView() {
       };
       saveFocusTimerState(resetState);
       setTimerState(resetState);
+      setScheduledAlarmInfo(null);
       setNow(Date.now());
 
-      void playFocusAlert(alertSettingsRef.current);
+      const currentHabitsById = habitsByIdRef.current;
+      const validHabit = snapshot.habitId ? currentHabitsById.get(snapshot.habitId) ?? null : null;
+      const sessionTitle = validHabit?.name || snapshot.label.trim() || "Sesión de enfoque";
+
+      if (shouldRingAlarm && snapshot.mode === "timer") {
+        const expectedTriggerAtMs =
+          snapshot.startedAt !== null
+            ? snapshot.startedAt + Math.max(0, snapshot.targetMs - snapshot.accumulatedMs)
+            : Date.now();
+        setAlarmContextLabel(`Terminaste: ${sessionTitle}`);
+        void startFocusAlert(alertSettingsRef.current, {
+          triggerAtMs: expectedTriggerAtMs,
+          title: "¡Tiempo completado!",
+          body: `${sessionTitle} · Toca «Detener alarma» para silenciar.`,
+        });
+      } else {
+        void cancelNativeTimerAlarm();
+        playCompletionSound();
+      }
 
       try {
-        const currentHabitsById = habitsByIdRef.current;
         const currentToday = todayRef.current;
-        const validHabit = snapshot.habitId ? currentHabitsById.get(snapshot.habitId) ?? null : null;
         const cleanLabel = validHabit ? null : snapshot.label.trim() || null;
 
         await createSessionMutateRef.current({
@@ -208,10 +296,8 @@ export function TimeView() {
           const alreadyCheckedToday = validHabit.habit_checks.some(
             (c) => c.check_date === currentToday,
           );
-
           if (alreadyCheckedToday) {
             setPendingHabitSync(null);
-            toast.success(`Sesión guardada («${validHabit.name}» ya estaba marcado hoy).`);
           } else if (snapshot.autoCheckHabit) {
             await toggleCheckMutateRef.current({
               habitId: validHabit.id,
@@ -219,20 +305,16 @@ export function TimeView() {
               checked: false,
             });
             setPendingHabitSync(null);
-            toast.success(`¡Sesión guardada y hábito «${validHabit.name}» marcado hoy!`);
           } else {
-            toast.success("Sesión de enfoque completada.");
             setPendingHabitSync({
               habitId: validHabit.id,
               habitName: validHabit.name,
               habitIcon: validHabit.icon,
             });
           }
-        } else {
-          toast.success("Sesión de enfoque guardada.");
         }
       } catch {
-        toast.error("No se pudo guardar la sesión de enfoque.");
+        // Offline sync handles retries when connection returns
       } finally {
         completingRef.current = false;
       }
@@ -248,12 +330,13 @@ export function TimeView() {
       setNow(currentNow);
       if (timerState.mode === "timer" && getRemainingMs(timerState, currentNow) <= 0) {
         const targetSec = Math.max(1, Math.round(timerState.targetMs / 1000));
-        void finalizeSession(timerState, targetSec);
+        void finalizeSession(timerState, targetSec, true);
       }
     };
 
     checkTick();
     const interval = window.setInterval(checkTick, 250);
+
     const onVisible = () => {
       if (document.visibilityState === "visible") checkTick();
     };
@@ -290,15 +373,42 @@ export function TimeView() {
   const progressRatio = getProgressRatio(timerState, now);
   const strokeDashoffset = RING_CIRCUMFERENCE * (1 - progressRatio);
   const isBusy = timerState.status !== "idle";
-
   const selectedHabit = timerState.habitId ? habitsById.get(timerState.habitId) ?? null : null;
+
+  const missingAnyNativePermission =
+    Capacitor.isNativePlatform() &&
+    (!nativePermissions.notificationsAllowed ||
+      !nativePermissions.exactAlarmAllowed ||
+      !nativePermissions.batteryUnrestricted ||
+      !nativePermissions.fullScreenAllowed);
 
   const startOrResume = () => {
     prepareFocusAlert();
+    prepareCompletionSound();
     setPendingHabitSync(null);
     lastCompletedStartRef.current = null;
     const currentNow = Date.now();
     setNow(currentNow);
+
+    if (timerState.mode === "timer") {
+      const remainingMs = Math.max(0, timerState.targetMs - timerState.accumulatedMs);
+      const triggerAtMs = currentNow + remainingMs;
+      const titleLabel = selectedHabit?.name || timerState.label.trim() || "Sesión de enfoque";
+      void scheduleNativeTimerAlarm(alertSettings, triggerAtMs, {
+        title: "¡Tiempo completado!",
+        body: `${titleLabel} · Toca «Detener alarma» para silenciar.`,
+      }).then((res) => {
+        if (res.scheduled) {
+          setScheduledAlarmInfo({ triggerAtMs, exact: Boolean(res.exact) });
+        } else {
+          setScheduledAlarmInfo(null);
+        }
+      });
+    } else {
+      setScheduledAlarmInfo(null);
+      void cancelNativeTimerAlarm();
+    }
+
     updateTimerState((prev) => ({
       ...prev,
       status: "running",
@@ -309,6 +419,8 @@ export function TimeView() {
   const pause = () => {
     const currentNow = Date.now();
     setNow(currentNow);
+    setScheduledAlarmInfo(null);
+    void cancelNativeTimerAlarm();
     updateTimerState((prev) => ({
       ...prev,
       status: "paused",
@@ -319,6 +431,8 @@ export function TimeView() {
 
   const reset = () => {
     setNow(Date.now());
+    setScheduledAlarmInfo(null);
+    void cancelNativeTimerAlarm();
     updateTimerState((prev) => ({
       ...prev,
       status: "idle",
@@ -328,19 +442,22 @@ export function TimeView() {
   };
 
   const finishManually = () => {
-    prepareFocusAlert();
+    prepareCompletionSound();
     const currentNow = Date.now();
     const currentElapsedSec = Math.floor(getElapsedMs(timerState, currentNow) / 1000);
-    if (currentElapsedSec < 10) {
-      toast.info("Acumula al menos 10 segundos antes de guardar la sesión.");
-      return;
-    }
-    void finalizeSession(timerState, currentElapsedSec);
+    if (currentElapsedSec < 10) return;
+    setScheduledAlarmInfo(null);
+    void finalizeSession(timerState, currentElapsedSec, false);
   };
 
   const switchMode = (mode: "timer" | "stopwatch") => {
     if (isBusy) return;
     setPendingHabitSync(null);
+    setScheduledAlarmInfo(null);
+    void cancelNativeTimerAlarm();
+    if (mode === "stopwatch" && isAlarmRinging) {
+      void stopFocusAlert();
+    }
     updateTimerState((prev) => ({
       ...prev,
       mode,
@@ -364,18 +481,17 @@ export function TimeView() {
 
   const confirmHabitSync = async () => {
     if (!pendingHabitSync) return;
-    prepareFocusAlert();
+    prepareCompletionSound();
     try {
       await toggleCheck.mutateAsync({
         habitId: pendingHabitSync.habitId,
         date: today,
         checked: false,
       });
-      void playFocusAlert(alertSettings);
-      toast.success("¡Hábito sincronizado con tu sesión de enfoque!");
+      playCompletionSound();
       setPendingHabitSync(null);
     } catch {
-      toast.error("No se pudo marcar el hábito.");
+      // Offline sync handles retries
     }
   };
 
@@ -383,10 +499,7 @@ export function TimeView() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (file.size > MAX_AUDIO_BYTES) {
-      toast.error("El archivo es muy grande. Elige un audio menor a 10 MB.");
-      return;
-    }
+    if (file.size > MAX_AUDIO_BYTES) return;
     try {
       await saveCustomAudioFile(file);
       const next: FocusAlertSettings = {
@@ -395,10 +508,24 @@ export function TimeView() {
         customSoundName: file.name,
       };
       updateAlertSettings(next);
-      toast.success(`Audio guardado: ${file.name}`);
     } catch {
-      toast.error("No se pudo guardar el audio en el dispositivo.");
+      // Ignore file storage errors
     }
+  };
+
+  const handleToggleTestAlarm = () => {
+    if (isAlarmRinging) {
+      void stopFocusAlert();
+      return;
+    }
+    if (alertSettings.sound === "none" && !alertSettings.vibrate) return;
+    prepareFocusAlert();
+    setAlarmContextLabel("Prueba de alarma de temporizador");
+    void startFocusAlert(alertSettings, {
+      isTest: true,
+      title: "Prueba de alarma — Balance",
+      body: "Así sonará cuando termine tu temporizador. Toca «Detener alarma».",
+    });
   };
 
   const todaySessions = useMemo(
@@ -588,7 +715,7 @@ export function TimeView() {
                 type="button"
                 variant="progress"
                 size="lg"
-                disabled={createSession.isPending}
+                disabled={createSession.isPending || elapsedSeconds < 10}
                 onClick={finishManually}
               >
                 <Square className="h-4 w-4" />
@@ -603,6 +730,19 @@ export function TimeView() {
               </Button>
             )}
           </div>
+
+          {timerState.mode === "timer" &&
+            timerState.status === "running" &&
+            scheduledAlarmInfo && (
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-progress/30 bg-progress/10 px-3 py-1 font-mono text-[11px] font-medium text-progress">
+                <Bell className="h-3 w-3" />
+                {scheduledAlarmInfo.exact ? "Alarma exacta" : "Alarma programada"} ·{" "}
+                {new Date(scheduledAlarmInfo.triggerAtMs).toLocaleTimeString("es-MX", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </p>
+            )}
         </div>
 
         {/* Habit Link & Optional Label */}
@@ -673,102 +813,195 @@ export function TimeView() {
             </div>
           )}
 
-          {/* Sound & Vibration Settings */}
-          <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground sm:text-sm">
-                <Bell className="h-4 w-4 text-midpoint" />
-                Alerta al terminar
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  prepareFocusAlert();
-                  void playFocusAlert(alertSettings);
-                }}
-                className="h-7 px-2.5 text-xs"
-              >
-                <Volume2 className="h-3.5 w-3.5" />
-                Probar
-              </Button>
-            </div>
-
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="focus-sound" className="text-xs text-muted-foreground">
-                  Sonido
-                </Label>
-                <Select
-                  value={alertSettings.sound}
-                  onValueChange={(value) => {
-                    const nextSound = value as FocusSoundPreset;
-                    updateAlertSettings((prev) => ({ ...prev, sound: nextSound }));
-                    if (nextSound === "custom" && !alertSettings.customSoundName) {
-                      fileInputRef.current?.click();
-                    }
-                  }}
-                >
-                  <SelectTrigger id="focus-sound" className="h-9 text-xs sm:text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="bell">Timbre clásico</SelectItem>
-                    <SelectItem value="chime">Campana suave</SelectItem>
-                    <SelectItem value="digital">Alarma digital</SelectItem>
-                    <SelectItem value="custom">Audio de mi celular</SelectItem>
-                    <SelectItem value="none">Sin sonido</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/50 px-3 py-2 sm:h-9 sm:self-end">
-                <Label
-                  htmlFor="focus-vibrate"
-                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium"
-                >
-                  <Vibrate className="h-3.5 w-3.5 text-muted-foreground" />
-                  Vibrar al terminar
-                </Label>
-                <Switch
-                  id="focus-vibrate"
-                  checked={alertSettings.vibrate}
-                  onCheckedChange={(checked) =>
-                    updateAlertSettings((prev) => ({ ...prev, vibrate: checked }))
-                  }
-                />
-              </div>
-            </div>
-
-            {alertSettings.sound === "custom" && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-background/40 px-3 py-2">
-                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                  {alertSettings.customSoundName
-                    ? `Archivo: ${alertSettings.customSoundName}`
-                    : "Ningún archivo elegido"}
+          {/* Alarm Settings (ONLY in Temporizador mode) */}
+          {timerState.mode === "timer" && (
+            <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground sm:text-sm">
+                  <Bell className="h-4 w-4 text-midpoint" />
+                  Alarma al terminar
                 </span>
+
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant={isAlarmRinging ? "regress" : "outline"}
                   size="sm"
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={handleToggleTestAlarm}
                   className="h-7 px-2.5 text-xs"
                 >
-                  <FolderOpen className="h-3.5 w-3.5" />
-                  Elegir audio
+                  {isAlarmRinging ? (
+                    <>
+                      <VolumeX className="h-3.5 w-3.5" />
+                      Detener
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="h-3.5 w-3.5" />
+                      Probar
+                    </>
+                  )}
                 </Button>
               </div>
-            )}
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="audio/*"
-              onChange={handlePickAudioFile}
-              className="hidden"
-            />
-          </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="focus-sound" className="text-xs text-muted-foreground">
+                    Sonido de alarma
+                  </Label>
+                  <Select
+                    value={alertSettings.sound}
+                    onValueChange={(value) => {
+                      const nextSound = value as FocusSoundPreset;
+                      if (isAlarmRinging) {
+                        void stopFocusAlert();
+                      }
+                      updateAlertSettings((prev) => ({ ...prev, sound: nextSound }));
+                      if (nextSound === "custom" && !alertSettings.customSoundName) {
+                        fileInputRef.current?.click();
+                      }
+                    }}
+                  >
+                    <SelectTrigger id="focus-sound" className="h-9 text-xs sm:text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="native">Alarma del celular</SelectItem>
+                      <SelectItem value="custom">Audio de mi celular</SelectItem>
+                      <SelectItem value="bell">Timbre clásico</SelectItem>
+                      <SelectItem value="chime">Campana suave</SelectItem>
+                      <SelectItem value="digital">Alarma digital</SelectItem>
+                      <SelectItem value="none">Sin sonido</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/50 px-3 py-2 sm:h-9 sm:self-end">
+                  <Label
+                    htmlFor="focus-vibrate"
+                    className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium"
+                  >
+                    <Vibrate className="h-3.5 w-3.5 text-muted-foreground" />
+                    Vibrar al terminar
+                  </Label>
+                  <Switch
+                    id="focus-vibrate"
+                    checked={alertSettings.vibrate}
+                    onCheckedChange={(checked) =>
+                      updateAlertSettings((prev) => ({ ...prev, vibrate: checked }))
+                    }
+                  />
+                </div>
+              </div>
+
+              {alertSettings.sound === "custom" && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-background/40 px-3 py-2">
+                  <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                    {alertSettings.customSoundName
+                      ? `Archivo: ${alertSettings.customSoundName}`
+                      : "Ningún archivo elegido"}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="h-7 px-2.5 text-xs"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    Elegir audio
+                  </Button>
+                </div>
+              )}
+
+              {/* Android Native Permissions (only shown while any permission is missing) */}
+              {missingAnyNativePermission && (
+                <div className="mt-3 rounded-lg border border-midpoint/40 bg-midpoint/10 px-3 py-2.5">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <ShieldCheck className="h-3.5 w-3.5 text-midpoint" />
+                    Activa estos permisos para sonar con pantalla bloqueada
+                  </div>
+
+                  <div className="mt-2 space-y-1.5">
+                    {!nativePermissions.notificationsAllowed && (
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-muted-foreground">Notificaciones</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            void requestNativeNotificationPermission().then(() =>
+                              refreshNativeStatus(),
+                            )
+                          }
+                          className="h-6 px-2 text-[11px]"
+                        >
+                          Permitir
+                        </Button>
+                      </div>
+                    )}
+
+                    {!nativePermissions.exactAlarmAllowed && (
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-muted-foreground">Alarmas exactas</span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void openExactAlarmPermissionSettings()}
+                          className="h-6 px-2 text-[11px]"
+                        >
+                          Activar
+                        </Button>
+                      </div>
+                    )}
+
+                    {!nativePermissions.batteryUnrestricted && (
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-muted-foreground">
+                          Segundo plano sin restricciones
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void openBatteryOptimizationPermissionSettings()}
+                          className="h-6 px-2 text-[11px]"
+                        >
+                          Activar
+                        </Button>
+                      </div>
+                    )}
+
+                    {!nativePermissions.fullScreenAllowed && (
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-muted-foreground">
+                          Mostrar en pantalla bloqueada
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void openFullScreenPermissionSettings()}
+                          className="h-6 px-2 text-[11px]"
+                        >
+                          Activar
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="audio/*"
+                onChange={handlePickAudioFile}
+                className="hidden"
+              />
+            </div>
+          )}
         </div>
 
         {/* Manual Habit Synergy Banner (only when autoCheckHabit is off) */}
@@ -874,8 +1107,38 @@ export function TimeView() {
           </ul>
         )}
       </section>
+
+      {/* Stoppable Alarm Dialog */}
+      <Dialog
+        open={isAlarmRinging}
+        onOpenChange={(open) => {
+          if (!open) {
+            void stopFocusAlert();
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader className="items-center text-center">
+            <div className="mb-2 flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl border border-regress/40 bg-regress/15 text-regress">
+              <Bell className="h-7 w-7" />
+            </div>
+            <DialogTitle>¡Alarma sonando!</DialogTitle>
+            <DialogDescription className="text-center">{alarmContextLabel}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-2 sm:justify-center">
+            <Button
+              type="button"
+              variant="destructive"
+              size="xl"
+              onClick={() => void stopFocusAlert()}
+              className="w-full"
+            >
+              <VolumeX className="h-5 w-5" />
+              Detener alarma
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }
-
-export default createInitialFocusTimerState;

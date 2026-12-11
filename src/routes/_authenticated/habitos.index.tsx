@@ -73,9 +73,7 @@ export function HabitsView() {
   const summary = useMemo(() => {
     const states = Array.from(statesById.values());
     return {
-      done: states.filter((state) => state.checkedToday).length,
       pending: states.filter((state) => !state.checkedToday).length,
-      bestStreak: Math.max(0, ...states.map((state) => state.bestStreak)),
       established: states.filter((state) => state.phase.key === "established").length,
     };
   }, [statesById]);
@@ -121,10 +119,10 @@ export function HabitsView() {
       </div>
 
       {habits.length > 0 && (
-        <div className="mt-8 grid gap-3 sm:grid-cols-3">
+        <div className="mt-6">
           <div
             className={cn(
-              "rounded-2xl border p-4 sm:col-span-1",
+              "rounded-2xl border p-4",
               summary.pending > 0 ? "border-midpoint/40 bg-midpoint/5" : "border-progress/40 bg-progress/5",
             )}
           >
@@ -142,8 +140,6 @@ export function HabitsView() {
               )}
             </p>
           </div>
-          <Stat label="Marcados hoy" value={`${summary.done}/${habits.length}`} />
-          <Stat label="Mejor racha" value={summary.bestStreak === 1 ? "1 día" : `${summary.bestStreak} días`} />
         </div>
       )}
 
@@ -200,14 +196,5 @@ export function HabitsView() {
         </>
       )}
     </main>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border bg-card p-4">
-      <div className="text-sm text-muted-foreground">{label}</div>
-      <div className="mt-1 font-mono text-2xl font-bold">{value}</div>
-    </div>
   );
 }
