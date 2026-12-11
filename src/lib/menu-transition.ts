@@ -1,12 +1,13 @@
-/** Animate only the two main menus; details and forms keep normal navigation. */
+const MENU_ORDER = ["/habitos", "/tiempo", "/insignias"] as const;
+
+/** Animate only the main menus; details and forms keep normal navigation. */
 export function menuTransition(from: string, to: string) {
   const source = from.replace(/\/$/, "");
   const destination = to.replace(/\/$/, "");
-  if (source === "/habitos" && destination === "/insignias") {
-    return { types: ["menu-forward"] };
+  const fromIndex = MENU_ORDER.indexOf(source as (typeof MENU_ORDER)[number]);
+  const toIndex = MENU_ORDER.indexOf(destination as (typeof MENU_ORDER)[number]);
+  if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) {
+    return false;
   }
-  if (source === "/insignias" && destination === "/habitos") {
-    return { types: ["menu-backward"] };
-  }
-  return false;
+  return { types: [fromIndex < toIndex ? "menu-forward" : "menu-backward"] };
 }

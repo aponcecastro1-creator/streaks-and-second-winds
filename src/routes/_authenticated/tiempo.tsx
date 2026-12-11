@@ -1,0 +1,692 @@
+import { App } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import {
+  CheckCircle2,
+  Clock,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Square,
+  Timer,
+  Trash2,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { playCompletionSound, prepareCompletionSound } from "@/lib/completion-sound";
+import {
+  focusSessionsQueryOptions,
+  useCreateFocusSession,
+  useDeleteFocusSession,
+} from "@/lib/focus-api";
+import {
+  createInitialFocusTimerState,
+  FOCUS_PRESETS_MIN,
+  formatClock,
+  formatDurationLabel,
+  getDisplaySeconds,
+  getElapsedMs,
+  getProgressRatio,
+  getRemainingMs,
+  loadFocusTimerState,
+  MIN_STOPWATCH_HABIT_SYNC_SECONDS,
+  saveFocusTimerState,
+  type FocusTimerState,
+} from "@/lib/focus-timer";
+import { localToday } from "@/lib/habit-engine";
+import { HabitIcon } from "@/lib/habit-icons";
+import { habitsQueryOptions, useToggleCheck } from "@/lib/habits-api";
+import { useToday } from "@/lib/use-today";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_authenticated/tiempo")({
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(habitsQueryOptions()),
+      context.queryClient.ensureQueryData(focusSessionsQueryOptions()),
+    ]),
+  head: () => ({
+    meta: [
+      { title: "Tiempo de enfoque — Balance" },
+      {
+        name: "description",
+        content: "Registra sesiones de enfoque con temporizador o cronómetro conectadas a tus hábitos.",
+      },
+      { property: "og:title", content: "Tiempo de enfoque — Balance" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      {
+        property: "og:description",
+        content: "Registra sesiones de enfoque con temporizador o cronómetro conectadas a tus hábitos.",
+      },
+    ],
+  }),
+  pendingComponent: () => (
+    <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <div className="h-40 animate-pulse rounded-2xl bg-card" />
+    </main>
+  ),
+  component: TimeView,
+});
+
+const RING_SIZE = 220;
+const RING_STROKE = 10;
+const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const FREE_HABIT_VALUE = "__free__";
+
+export function TimeView() {
+  const { data: habits } = useSuspenseQuery(habitsQueryOptions());
+  const { data: sessions } = useSuspenseQuery(focusSessionsQueryOptions());
+  const { today } = useToday();
+  const createSession = useCreateFocusSession();
+  const deleteSession = useDeleteFocusSession();
+  const toggleCheck = useToggleCheck();
+
+  const [timerState, setTimerState] = useState<FocusTimerState>(() => loadFocusTimerState());
+  const [now, setNow] = useState(() => Date.now());
+  const [customMinutes, setCustomMinutes] = useState(() =>
+    String(Math.max(1, Math.round(loadFocusTimerState().targetMs / 60_000))),
+  );
+  const [pendingHabitSync, setPendingHabitSync] = useState<{
+    habitId: string;
+    habitName: string;
+    habitIcon: string;
+  } | null>(null);
+
+  const completingRef = useRef(false);
+  const habitsById = useMemo(() => new Map(habits.map((h) => [h.id, h] as const)), [habits]);
+
+  const updateTimerState = useCallback(
+    (updater: FocusTimerState | ((prev: FocusTimerState) => FocusTimerState)) => {
+      setTimerState((prev) => {
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        saveFocusTimerState(next);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const finalizeSession = useCallback(
+    async (snapshot: FocusTimerState, durationSeconds: number, reachedTimerTarget: boolean) => {
+      if (completingRef.current) return;
+      completingRef.current = true;
+      try {
+        playCompletionSound();
+
+        const validHabit = snapshot.habitId ? habitsById.get(snapshot.habitId) ?? null : null;
+        const cleanLabel = validHabit ? null : snapshot.label.trim() || null;
+
+        await createSession.mutateAsync({
+          habit_id: validHabit ? validHabit.id : null,
+          duration_seconds: Math.max(1, Math.round(durationSeconds)),
+          mode: snapshot.mode,
+          label: cleanLabel,
+        });
+
+        const resetState: FocusTimerState = {
+          ...snapshot,
+          status: "idle",
+          accumulatedMs: 0,
+          startedAt: null,
+        };
+        updateTimerState(resetState);
+
+        const qualifiesForHabitSync =
+          Boolean(validHabit) &&
+          (reachedTimerTarget || durationSeconds >= MIN_STOPWATCH_HABIT_SYNC_SECONDS);
+
+        if (validHabit && qualifiesForHabitSync) {
+          const alreadyCheckedToday = validHabit.habit_checks.some((c) => c.check_date === today);
+          if (alreadyCheckedToday) {
+            toast.success(`Sesión guardada (${validHabit.name} ya estaba marcado hoy).`);
+            setPendingHabitSync(null);
+          } else {
+            toast.success("Sesión de enfoque completada.");
+            setPendingHabitSync({
+              habitId: validHabit.id,
+              habitName: validHabit.name,
+              habitIcon: validHabit.icon,
+            });
+          }
+        } else {
+          toast.success("Sesión de enfoque guardada.");
+        }
+      } catch {
+        toast.error("No se pudo guardar la sesión de enfoque.");
+      } finally {
+        completingRef.current = false;
+      }
+    },
+    [createSession, habitsById, today, updateTimerState],
+  );
+
+  useEffect(() => {
+    if (timerState.status !== "running") return;
+
+    const checkTick = () => {
+      const currentNow = Date.now();
+      setNow(currentNow);
+      if (timerState.mode === "timer" && getRemainingMs(timerState, currentNow) <= 0) {
+        const targetSec = Math.max(1, Math.round(timerState.targetMs / 1000));
+        void finalizeSession(timerState, targetSec, true);
+      }
+    };
+
+    checkTick();
+    const interval = window.setInterval(checkTick, 250);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") checkTick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    const appListenerPromise = Capacitor.isNativePlatform()
+      ? App.addListener("appStateChange", ({ isActive }) => {
+          if (isActive) checkTick();
+        })
+      : null;
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+      if (appListenerPromise) {
+        void appListenerPromise.then((handle) => handle.remove());
+      }
+    };
+  }, [finalizeSession, timerState]);
+
+  const elapsedMs = getElapsedMs(timerState, now);
+  const elapsedSeconds = Math.floor(elapsedMs / 1000);
+  const displaySeconds = getDisplaySeconds(timerState, now);
+  const progressRatio = getProgressRatio(timerState, now);
+  const strokeDashoffset = RING_CIRCUMFERENCE * (1 - progressRatio);
+  const isBusy = timerState.status !== "idle";
+
+  const selectedHabit = timerState.habitId ? habitsById.get(timerState.habitId) ?? null : null;
+
+  const startOrResume = () => {
+    prepareCompletionSound();
+    setPendingHabitSync(null);
+    const currentNow = Date.now();
+    setNow(currentNow);
+    updateTimerState((prev) => ({
+      ...prev,
+      status: "running",
+      startedAt: currentNow,
+    }));
+  };
+
+  const pause = () => {
+    const currentNow = Date.now();
+    setNow(currentNow);
+    updateTimerState((prev) => ({
+      ...prev,
+      status: "paused",
+      accumulatedMs: getElapsedMs(prev, currentNow),
+      startedAt: null,
+    }));
+  };
+
+  const reset = () => {
+    setNow(Date.now());
+    updateTimerState((prev) => ({
+      ...prev,
+      status: "idle",
+      accumulatedMs: 0,
+      startedAt: null,
+    }));
+  };
+
+  const finishManually = () => {
+    prepareCompletionSound();
+    const currentNow = Date.now();
+    const currentElapsedSec = Math.floor(getElapsedMs(timerState, currentNow) / 1000);
+    if (currentElapsedSec < 10) {
+      toast.info("Acumula al menos 10 segundos antes de guardar la sesión.");
+      return;
+    }
+    const reachedTarget =
+      timerState.mode === "timer" && currentElapsedSec * 1000 >= timerState.targetMs;
+    void finalizeSession(timerState, currentElapsedSec, reachedTarget);
+  };
+
+  const switchMode = (mode: "timer" | "stopwatch") => {
+    if (isBusy) return;
+    setPendingHabitSync(null);
+    updateTimerState((prev) => ({
+      ...prev,
+      mode,
+      status: "idle",
+      accumulatedMs: 0,
+      startedAt: null,
+    }));
+  };
+
+  const applyMinutes = (minutes: number) => {
+    if (isBusy) return;
+    const clamped = Math.min(180, Math.max(1, Math.round(minutes)));
+    setCustomMinutes(String(clamped));
+    updateTimerState((prev) => ({
+      ...prev,
+      targetMs: clamped * 60_000,
+      accumulatedMs: 0,
+      startedAt: null,
+    }));
+  };
+
+  const confirmHabitSync = async () => {
+    if (!pendingHabitSync) return;
+    prepareCompletionSound();
+    try {
+      await toggleCheck.mutateAsync({
+        habitId: pendingHabitSync.habitId,
+        date: today,
+        checked: false,
+      });
+      playCompletionSound();
+      toast.success("¡Hábito sincronizado con tu sesión de enfoque!");
+      setPendingHabitSync(null);
+    } catch {
+      toast.error("No se pudo marcar el hábito.");
+    }
+  };
+
+  const todaySessions = useMemo(
+    () => sessions.filter((s) => localToday(new Date(s.completed_at)) === today),
+    [sessions, today],
+  );
+
+  const todayTotalSeconds = useMemo(
+    () => todaySessions.reduce((acc, s) => acc + s.duration_seconds, 0),
+    [todaySessions],
+  );
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-10">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-muted-foreground">
+            <Timer className="h-3.5 w-3.5 text-midpoint" /> Tiempo de enfoque
+          </p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
+            Suma minutos a tu balanza
+          </h1>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {selectedHabit ? (
+            <span className="inline-flex items-center gap-1.5 text-foreground">
+              <HabitIcon name={selectedHabit.icon} className="h-4 w-4 text-progress" />
+              Vinculado a <strong>{selectedHabit.name}</strong>
+            </span>
+          ) : (
+            "Sesión libre de concentración"
+          )}
+        </p>
+      </div>
+
+      {/* Timer Card */}
+      <section className="mt-6 rounded-3xl border bg-card p-5 shadow-card sm:p-8">
+        {/* Mode Switcher */}
+        <div className="mx-auto flex max-w-xs rounded-xl border bg-muted/60 p-1">
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => switchMode("timer")}
+            className={cn(
+              "flex flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors sm:text-sm",
+              timerState.mode === "timer"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+              isBusy && "cursor-not-allowed opacity-60",
+            )}
+          >
+            <Timer className="h-3.5 w-3.5" />
+            Temporizador
+          </button>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => switchMode("stopwatch")}
+            className={cn(
+              "flex flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors sm:text-sm",
+              timerState.mode === "stopwatch"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+              isBusy && "cursor-not-allowed opacity-60",
+            )}
+          >
+            <Clock className="h-3.5 w-3.5" />
+            Cronómetro
+          </button>
+        </div>
+
+        {/* Presets (only in idle timer mode) */}
+        {timerState.mode === "timer" && !isBusy && (
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            {FOCUS_PRESETS_MIN.map((min) => {
+              const active = Math.round(timerState.targetMs / 60_000) === min;
+              return (
+                <button
+                  key={min}
+                  type="button"
+                  onClick={() => applyMinutes(min)}
+                  className={cn(
+                    "touch-manipulation rounded-full border px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors",
+                    active
+                      ? "border-progress/50 bg-progress/15 text-progress"
+                      : "border-border bg-background/60 text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {min} min
+                </button>
+              );
+            })}
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={180}
+                aria-label="Minutos personalizados"
+                value={customMinutes}
+                onChange={(e) => {
+                  setCustomMinutes(e.target.value);
+                  const parsed = Number(e.target.value);
+                  if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 180) {
+                    updateTimerState((prev) => ({
+                      ...prev,
+                      targetMs: Math.round(parsed) * 60_000,
+                      accumulatedMs: 0,
+                      startedAt: null,
+                    }));
+                  }
+                }}
+                onBlur={() => applyMinutes(Number(customMinutes) || 25)}
+                className="h-8 w-16 text-center font-mono text-xs"
+              />
+              <span className="text-xs text-muted-foreground">min</span>
+            </div>
+          </div>
+        )}
+
+        {/* Progress Ring & Digital Readout */}
+        <div className="my-7 flex flex-col items-center justify-center">
+          <div className="relative flex items-center justify-center">
+            <svg
+              width={RING_SIZE}
+              height={RING_SIZE}
+              viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
+              className="-rotate-90"
+              aria-hidden="true"
+            >
+              <circle
+                cx={RING_SIZE / 2}
+                cy={RING_SIZE / 2}
+                r={RING_RADIUS}
+                fill="none"
+                stroke="var(--border)"
+                strokeWidth={RING_STROKE}
+              />
+              <circle
+                cx={RING_SIZE / 2}
+                cy={RING_SIZE / 2}
+                r={RING_RADIUS}
+                fill="none"
+                stroke={timerState.mode === "timer" ? "var(--progress)" : "var(--midpoint)"}
+                strokeWidth={RING_STROKE}
+                strokeLinecap="round"
+                strokeDasharray={RING_CIRCUMFERENCE}
+                strokeDashoffset={strokeDashoffset}
+                className="transition-[stroke-dashoffset] duration-300 ease-out"
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span className="font-mono text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">
+                {formatClock(displaySeconds)}
+              </span>
+              <span className="mt-1.5 text-xs font-medium text-muted-foreground">
+                {timerState.status === "running"
+                  ? timerState.mode === "timer"
+                    ? "Enfoque activo"
+                    : "Contando tiempo"
+                  : timerState.status === "paused"
+                    ? "En pausa"
+                    : timerState.mode === "timer"
+                      ? `Meta: ${Math.round(timerState.targetMs / 60_000)} min`
+                      : "Cuenta progresiva"}
+              </span>
+            </div>
+          </div>
+
+          {/* Main Action Buttons */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            {timerState.status !== "running" ? (
+              <Button
+                type="button"
+                variant="hero"
+                size="lg"
+                onClick={startOrResume}
+                className="min-w-40"
+              >
+                <Play className="h-4 w-4" />
+                {timerState.status === "paused" ? "Reanudar" : "Iniciar enfoque"}
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" size="lg" onClick={pause} className="min-w-36">
+                <Pause className="h-4 w-4" />
+                Pausar
+              </Button>
+            )}
+
+            {isBusy && (timerState.mode === "stopwatch" || elapsedSeconds >= 60) && (
+              <Button
+                type="button"
+                variant="progress"
+                size="lg"
+                disabled={createSession.isPending}
+                onClick={finishManually}
+              >
+                <Square className="h-4 w-4" />
+                Terminar y guardar
+              </Button>
+            )}
+
+            {isBusy && (
+              <Button type="button" variant="ghost" size="lg" onClick={reset}>
+                <RotateCcw className="h-4 w-4" />
+                Reiniciar
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Habit Link & Optional Label */}
+        <div className="mx-auto grid max-w-xl gap-4 border-t pt-5 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="focus-habit">Vincular a un hábito</Label>
+            <Select
+              disabled={isBusy}
+              value={timerState.habitId ?? FREE_HABIT_VALUE}
+              onValueChange={(value) => {
+                updateTimerState((prev) => ({
+                  ...prev,
+                  habitId: value === FREE_HABIT_VALUE ? null : value,
+                }));
+              }}
+            >
+              <SelectTrigger id="focus-habit">
+                <SelectValue placeholder="Sesión libre" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={FREE_HABIT_VALUE}>
+                  <span className="inline-flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-midpoint" />
+                    Sesión libre
+                  </span>
+                </SelectItem>
+                {habits.map((habit) => (
+                  <SelectItem key={habit.id} value={habit.id}>
+                    <span className="inline-flex items-center gap-2">
+                      <HabitIcon name={habit.icon} className="h-4 w-4 text-progress" />
+                      <span className="truncate">{habit.name}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="focus-label">Etiqueta (si es sesión libre)</Label>
+            <Input
+              id="focus-label"
+              disabled={isBusy || Boolean(timerState.habitId)}
+              maxLength={60}
+              placeholder={selectedHabit ? selectedHabit.name : "Ej. Lectura, estudio, proyecto..."}
+              value={selectedHabit ? selectedHabit.name : timerState.label}
+              onChange={(e) => {
+                const value = e.target.value;
+                updateTimerState((prev) => ({ ...prev, label: value }));
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Habit Synergy Banner */}
+        {pendingHabitSync && (
+          <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-progress/40 bg-progress/10 p-4 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-progress/40 bg-background/80 text-progress">
+                <HabitIcon name={pendingHabitSync.habitIcon} className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-foreground">
+                  ¿Marcar hoy «{pendingHabitSync.habitName}»?
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Completaste tu sesión vinculada. Inclina la balanza de hoy ahora mismo.
+                </p>
+              </div>
+            </div>
+            <div className="flex w-full gap-2 sm:w-auto">
+              <Button
+                type="button"
+                variant="progress-done"
+                size="sm"
+                disabled={toggleCheck.isPending}
+                onClick={confirmHabitSync}
+                className="flex-1 sm:flex-initial"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Marcar hoy
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setPendingHabitSync(null)}
+              >
+                Luego
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Daily Summary */}
+      <section className="mt-6 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl border bg-card p-5 shadow-card">
+          <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+            Tiempo enfocado hoy
+          </p>
+          <p className="mt-2 font-mono text-3xl font-bold text-progress">
+            {todayTotalSeconds > 0 ? formatDurationLabel(todayTotalSeconds) : "0 min"}
+          </p>
+        </div>
+        <div className="rounded-2xl border bg-card p-5 shadow-card">
+          <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+            Sesiones completadas hoy
+          </p>
+          <p className="mt-2 font-mono text-3xl font-bold text-midpoint">
+            {todaySessions.length}
+          </p>
+        </div>
+      </section>
+
+      {/* Today's Sessions List */}
+      <section className="mt-6 rounded-2xl border bg-card p-5 shadow-card">
+        <h2 className="text-base font-bold">Sesiones de hoy</h2>
+        {todaySessions.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Aún no registras sesiones de enfoque hoy. Inicia el temporizador o cronómetro arriba para sumar tu primera sesión.
+          </p>
+        ) : (
+          <ul className="mt-3 divide-y divide-border/70">
+            {todaySessions.map((session) => {
+              const linkedHabit = session.habit_id ? habitsById.get(session.habit_id) : undefined;
+              const title = linkedHabit?.name || session.label || "Sesión libre";
+              const timeStr = new Date(session.completed_at).toLocaleTimeString("es-MX", {
+                hour: "2-digit",
+                minute: "2-digit",
+              });
+
+              return (
+                <li
+                  key={session.id}
+                  className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border bg-muted/50 text-progress">
+                      {linkedHabit ? (
+                        <HabitIcon name={linkedHabit.icon} className="h-4 w-4" />
+                      ) : (
+                        <Sparkles className="h-4 w-4 text-midpoint" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">{title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {timeStr} · {session.mode === "timer" ? "Temporizador" : "Cronómetro"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="rounded-full border border-progress/30 bg-progress/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-progress">
+                      {formatDurationLabel(session.duration_seconds)}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Eliminar sesión"
+                      disabled={deleteSession.isPending}
+                      onClick={() => deleteSession.mutate(session.id)}
+                      className="h-8 w-8 text-muted-foreground hover:text-regress"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </main>
+  );
+}
+
+export default createInitialFocusTimerState;
