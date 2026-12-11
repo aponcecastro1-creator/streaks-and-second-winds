@@ -8,11 +8,11 @@ export interface FocusTimerState {
   startedAt: number | null;
   habitId: string | null;
   label: string;
+  autoCheckHabit: boolean;
 }
 
 export const FOCUS_PRESETS_MIN = [15, 25, 45, 60] as const;
 export const DEFAULT_TIMER_MINUTES = 25;
-export const MIN_STOPWATCH_HABIT_SYNC_SECONDS = 300;
 const FOCUS_STORAGE_KEY = "balance:focus-timer:v1";
 
 export function createInitialFocusTimerState(): FocusTimerState {
@@ -24,6 +24,7 @@ export function createInitialFocusTimerState(): FocusTimerState {
     startedAt: null,
     habitId: null,
     label: "",
+    autoCheckHabit: true,
   };
 }
 
@@ -48,6 +49,7 @@ export function loadFocusTimerState(): FocusTimerState {
       startedAt: typeof parsed.startedAt === "number" ? parsed.startedAt : null,
       habitId: typeof parsed.habitId === "string" && parsed.habitId ? parsed.habitId : null,
       label: typeof parsed.label === "string" ? parsed.label : "",
+      autoCheckHabit: typeof parsed.autoCheckHabit === "boolean" ? parsed.autoCheckHabit : true,
     };
   } catch {
     return createInitialFocusTimerState();
@@ -90,7 +92,7 @@ export function getProgressRatio(state: FocusTimerState, now: number = Date.now(
   const cycleSeconds = 60;
   const elapsedSeconds = Math.floor(getElapsedMs(state, now) / 1000);
   if (elapsedSeconds === 0) return 0;
-  return ((elapsedSeconds % cycleSeconds) || cycleSeconds) / cycleSeconds;
+  return (elapsedSeconds % cycleSeconds || cycleSeconds) / cycleSeconds;
 }
 
 export function formatClock(totalSeconds: number): string {

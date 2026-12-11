@@ -3,8 +3,10 @@ import { Capacitor } from "@capacitor/core";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  Bell,
   CheckCircle2,
   Clock,
+  FolderOpen,
   Pause,
   Play,
   RotateCcw,
@@ -12,8 +14,10 @@ import {
   Square,
   Timer,
   Trash2,
+  Vibrate,
+  Volume2,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,7 +29,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { playCompletionSound, prepareCompletionSound } from "@/lib/completion-sound";
+import { Switch } from "@/components/ui/switch";
+import {
+  loadFocusAlertSettings,
+  playFocusAlert,
+  prepareFocusAlert,
+  saveCustomAudioFile,
+  saveFocusAlertSettings,
+  type FocusAlertSettings,
+  type FocusSoundPreset,
+} from "@/lib/focus-alerts";
 import {
   focusSessionsQueryOptions,
   useCreateFocusSession,
@@ -41,7 +54,6 @@ import {
   getProgressRatio,
   getRemainingMs,
   loadFocusTimerState,
-  MIN_STOPWATCH_HABIT_SYNC_SECONDS,
   saveFocusTimerState,
   type FocusTimerState,
 } from "@/lib/focus-timer";
@@ -86,6 +98,7 @@ const RING_STROKE = 10;
 const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 const FREE_HABIT_VALUE = "__free__";
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 
 export function TimeView() {
   const { data: habits } = useSuspenseQuery(habitsQueryOptions());
@@ -96,6 +109,9 @@ export function TimeView() {
   const toggleCheck = useToggleCheck();
 
   const [timerState, setTimerState] = useState<FocusTimerState>(() => loadFocusTimerState());
+  const [alertSettings, setAlertSettings] = useState<FocusAlertSettings>(() =>
+    loadFocusAlertSettings(),
+  );
   const [now, setNow] = useState(() => Date.now());
   const [customMinutes, setCustomMinutes] = useState(() =>
     String(Math.max(1, Math.round(loadFocusTimerState().targetMs / 60_000))),
@@ -106,8 +122,26 @@ export function TimeView() {
     habitIcon: string;
   } | null>(null);
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const completingRef = useRef(false);
+  const lastCompletedStartRef = useRef<number | null>(null);
+
   const habitsById = useMemo(() => new Map(habits.map((h) => [h.id, h] as const)), [habits]);
+
+  const habitsByIdRef = useRef(habitsById);
+  habitsByIdRef.current = habitsById;
+
+  const todayRef = useRef(today);
+  todayRef.current = today;
+
+  const alertSettingsRef = useRef(alertSettings);
+  alertSettingsRef.current = alertSettings;
+
+  const createSessionMutateRef = useRef(createSession.mutateAsync);
+  createSessionMutateRef.current = createSession.mutateAsync;
+
+  const toggleCheckMutateRef = useRef(toggleCheck.mutateAsync);
+  toggleCheckMutateRef.current = toggleCheck.mutateAsync;
 
   const updateTimerState = useCallback(
     (updater: FocusTimerState | ((prev: FocusTimerState) => FocusTimerState)) => {
@@ -120,40 +154,71 @@ export function TimeView() {
     [],
   );
 
-  const finalizeSession = useCallback(
-    async (snapshot: FocusTimerState, durationSeconds: number, reachedTimerTarget: boolean) => {
-      if (completingRef.current) return;
-      completingRef.current = true;
-      try {
-        playCompletionSound();
+  const updateAlertSettings = useCallback(
+    (updater: FocusAlertSettings | ((prev: FocusAlertSettings) => FocusAlertSettings)) => {
+      setAlertSettings((prev) => {
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        saveFocusAlertSettings(next);
+        return next;
+      });
+    },
+    [],
+  );
 
-        const validHabit = snapshot.habitId ? habitsById.get(snapshot.habitId) ?? null : null;
+  const finalizeSession = useCallback(
+    async (snapshot: FocusTimerState, durationSeconds: number) => {
+      if (completingRef.current) return;
+      if (snapshot.startedAt !== null && lastCompletedStartRef.current === snapshot.startedAt) {
+        return;
+      }
+
+      completingRef.current = true;
+      if (snapshot.startedAt !== null) {
+        lastCompletedStartRef.current = snapshot.startedAt;
+      }
+
+      // Reinicia el estado de inmediato antes de guardar para evitar duplicados.
+      const resetState: FocusTimerState = {
+        ...snapshot,
+        status: "idle",
+        accumulatedMs: 0,
+        startedAt: null,
+      };
+      saveFocusTimerState(resetState);
+      setTimerState(resetState);
+      setNow(Date.now());
+
+      void playFocusAlert(alertSettingsRef.current);
+
+      try {
+        const currentHabitsById = habitsByIdRef.current;
+        const currentToday = todayRef.current;
+        const validHabit = snapshot.habitId ? currentHabitsById.get(snapshot.habitId) ?? null : null;
         const cleanLabel = validHabit ? null : snapshot.label.trim() || null;
 
-        await createSession.mutateAsync({
+        await createSessionMutateRef.current({
           habit_id: validHabit ? validHabit.id : null,
           duration_seconds: Math.max(1, Math.round(durationSeconds)),
           mode: snapshot.mode,
           label: cleanLabel,
         });
 
-        const resetState: FocusTimerState = {
-          ...snapshot,
-          status: "idle",
-          accumulatedMs: 0,
-          startedAt: null,
-        };
-        updateTimerState(resetState);
+        if (validHabit) {
+          const alreadyCheckedToday = validHabit.habit_checks.some(
+            (c) => c.check_date === currentToday,
+          );
 
-        const qualifiesForHabitSync =
-          Boolean(validHabit) &&
-          (reachedTimerTarget || durationSeconds >= MIN_STOPWATCH_HABIT_SYNC_SECONDS);
-
-        if (validHabit && qualifiesForHabitSync) {
-          const alreadyCheckedToday = validHabit.habit_checks.some((c) => c.check_date === today);
           if (alreadyCheckedToday) {
-            toast.success(`Sesión guardada (${validHabit.name} ya estaba marcado hoy).`);
             setPendingHabitSync(null);
+            toast.success(`Sesión guardada («${validHabit.name}» ya estaba marcado hoy).`);
+          } else if (snapshot.autoCheckHabit) {
+            await toggleCheckMutateRef.current({
+              habitId: validHabit.id,
+              date: currentToday,
+              checked: false,
+            });
+            setPendingHabitSync(null);
+            toast.success(`¡Sesión guardada y hábito «${validHabit.name}» marcado hoy!`);
           } else {
             toast.success("Sesión de enfoque completada.");
             setPendingHabitSync({
@@ -171,7 +236,7 @@ export function TimeView() {
         completingRef.current = false;
       }
     },
-    [createSession, habitsById, today, updateTimerState],
+    [],
   );
 
   useEffect(() => {
@@ -182,7 +247,7 @@ export function TimeView() {
       setNow(currentNow);
       if (timerState.mode === "timer" && getRemainingMs(timerState, currentNow) <= 0) {
         const targetSec = Math.max(1, Math.round(timerState.targetMs / 1000));
-        void finalizeSession(timerState, targetSec, true);
+        void finalizeSession(timerState, targetSec);
       }
     };
 
@@ -206,7 +271,17 @@ export function TimeView() {
         void appListenerPromise.then((handle) => handle.remove());
       }
     };
-  }, [finalizeSession, timerState]);
+  }, [
+    finalizeSession,
+    timerState.status,
+    timerState.mode,
+    timerState.targetMs,
+    timerState.accumulatedMs,
+    timerState.startedAt,
+    timerState.habitId,
+    timerState.label,
+    timerState.autoCheckHabit,
+  ]);
 
   const elapsedMs = getElapsedMs(timerState, now);
   const elapsedSeconds = Math.floor(elapsedMs / 1000);
@@ -218,8 +293,9 @@ export function TimeView() {
   const selectedHabit = timerState.habitId ? habitsById.get(timerState.habitId) ?? null : null;
 
   const startOrResume = () => {
-    prepareCompletionSound();
+    prepareFocusAlert();
     setPendingHabitSync(null);
+    lastCompletedStartRef.current = null;
     const currentNow = Date.now();
     setNow(currentNow);
     updateTimerState((prev) => ({
@@ -251,16 +327,14 @@ export function TimeView() {
   };
 
   const finishManually = () => {
-    prepareCompletionSound();
+    prepareFocusAlert();
     const currentNow = Date.now();
     const currentElapsedSec = Math.floor(getElapsedMs(timerState, currentNow) / 1000);
     if (currentElapsedSec < 10) {
       toast.info("Acumula al menos 10 segundos antes de guardar la sesión.");
       return;
     }
-    const reachedTarget =
-      timerState.mode === "timer" && currentElapsedSec * 1000 >= timerState.targetMs;
-    void finalizeSession(timerState, currentElapsedSec, reachedTarget);
+    void finalizeSession(timerState, currentElapsedSec);
   };
 
   const switchMode = (mode: "timer" | "stopwatch") => {
@@ -289,18 +363,40 @@ export function TimeView() {
 
   const confirmHabitSync = async () => {
     if (!pendingHabitSync) return;
-    prepareCompletionSound();
+    prepareFocusAlert();
     try {
       await toggleCheck.mutateAsync({
         habitId: pendingHabitSync.habitId,
         date: today,
         checked: false,
       });
-      playCompletionSound();
+      void playFocusAlert(alertSettings);
       toast.success("¡Hábito sincronizado con tu sesión de enfoque!");
       setPendingHabitSync(null);
     } catch {
       toast.error("No se pudo marcar el hábito.");
+    }
+  };
+
+  const handlePickAudioFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > MAX_AUDIO_BYTES) {
+      toast.error("El archivo es muy grande. Elige un audio menor a 10 MB.");
+      return;
+    }
+    try {
+      await saveCustomAudioFile(file);
+      const next: FocusAlertSettings = {
+        ...alertSettings,
+        sound: "custom",
+        customSoundName: file.name,
+      };
+      updateAlertSettings(next);
+      toast.success(`Audio guardado: ${file.name}`);
+    } catch {
+      toast.error("No se pudo guardar el audio en el dispositivo.");
     }
   };
 
@@ -514,58 +610,172 @@ export function TimeView() {
         </div>
 
         {/* Habit Link & Optional Label */}
-        <div className="mx-auto grid max-w-xl gap-4 border-t pt-5 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="focus-habit">Vincular a un hábito</Label>
-            <Select
-              disabled={isBusy}
-              value={timerState.habitId ?? FREE_HABIT_VALUE}
-              onValueChange={(value) => {
-                updateTimerState((prev) => ({
-                  ...prev,
-                  habitId: value === FREE_HABIT_VALUE ? null : value,
-                }));
-              }}
-            >
-              <SelectTrigger id="focus-habit">
-                <SelectValue placeholder="Sesión libre" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={FREE_HABIT_VALUE}>
-                  <span className="inline-flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-midpoint" />
-                    Sesión libre
-                  </span>
-                </SelectItem>
-                {habits.map((habit) => (
-                  <SelectItem key={habit.id} value={habit.id}>
+        <div className="mx-auto max-w-xl space-y-4 border-t pt-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="focus-habit">Vincular a un hábito</Label>
+              <Select
+                disabled={isBusy}
+                value={timerState.habitId ?? FREE_HABIT_VALUE}
+                onValueChange={(value) => {
+                  updateTimerState((prev) => ({
+                    ...prev,
+                    habitId: value === FREE_HABIT_VALUE ? null : value,
+                  }));
+                }}
+              >
+                <SelectTrigger id="focus-habit">
+                  <SelectValue placeholder="Sesión libre" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={FREE_HABIT_VALUE}>
                     <span className="inline-flex items-center gap-2">
-                      <HabitIcon name={habit.icon} className="h-4 w-4 text-progress" />
-                      <span className="truncate">{habit.name}</span>
+                      <Sparkles className="h-4 w-4 text-midpoint" />
+                      Sesión libre
                     </span>
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                  {habits.map((habit) => (
+                    <SelectItem key={habit.id} value={habit.id}>
+                      <span className="inline-flex items-center gap-2">
+                        <HabitIcon name={habit.icon} className="h-4 w-4 text-progress" />
+                        <span className="truncate">{habit.name}</span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="focus-label">Etiqueta (si es sesión libre)</Label>
+              <Input
+                id="focus-label"
+                disabled={isBusy || Boolean(timerState.habitId)}
+                maxLength={60}
+                placeholder={selectedHabit ? selectedHabit.name : "Ej. Lectura, estudio, proyecto..."}
+                value={selectedHabit ? selectedHabit.name : timerState.label}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  updateTimerState((prev) => ({ ...prev, label: value }));
+                }}
+              />
+            </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="focus-label">Etiqueta (si es sesión libre)</Label>
-            <Input
-              id="focus-label"
-              disabled={isBusy || Boolean(timerState.habitId)}
-              maxLength={60}
-              placeholder={selectedHabit ? selectedHabit.name : "Ej. Lectura, estudio, proyecto..."}
-              value={selectedHabit ? selectedHabit.name : timerState.label}
-              onChange={(e) => {
-                const value = e.target.value;
-                updateTimerState((prev) => ({ ...prev, label: value }));
-              }}
+          {selectedHabit && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
+              <Label htmlFor="auto-check-habit" className="cursor-pointer text-xs leading-snug sm:text-sm">
+                Marcar automáticamente <strong>«{selectedHabit.name}»</strong> hoy al terminar
+              </Label>
+              <Switch
+                id="auto-check-habit"
+                checked={timerState.autoCheckHabit}
+                onCheckedChange={(checked) =>
+                  updateTimerState((prev) => ({ ...prev, autoCheckHabit: checked }))
+                }
+              />
+            </div>
+          )}
+
+          {/* Sound & Vibration Settings */}
+          <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground sm:text-sm">
+                <Bell className="h-4 w-4 text-midpoint" />
+                Alerta al terminar
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  prepareFocusAlert();
+                  void playFocusAlert(alertSettings);
+                }}
+                className="h-7 px-2.5 text-xs"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                Probar
+              </Button>
+            </div>
+
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="focus-sound" className="text-xs text-muted-foreground">
+                  Sonido
+                </Label>
+                <Select
+                  value={alertSettings.sound}
+                  onValueChange={(value) => {
+                    const nextSound = value as FocusSoundPreset;
+                    updateAlertSettings((prev) => ({ ...prev, sound: nextSound }));
+                    if (nextSound === "custom" && !alertSettings.customSoundName) {
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                >
+                  <SelectTrigger id="focus-sound" className="h-9 text-xs sm:text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="bell">Timbre clásico</SelectItem>
+                    <SelectItem value="chime">Campana suave</SelectItem>
+                    <SelectItem value="digital">Alarma digital</SelectItem>
+                    <SelectItem value="custom">Audio de mi celular</SelectItem>
+                    <SelectItem value="none">Sin sonido</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/50 px-3 py-2 sm:self-end sm:h-9">
+                <Label
+                  htmlFor="focus-vibrate"
+                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium"
+                >
+                  <Vibrate className="h-3.5 w-3.5 text-muted-foreground" />
+                  Vibrar al terminar
+                </Label>
+                <Switch
+                  id="focus-vibrate"
+                  checked={alertSettings.vibrate}
+                  onCheckedChange={(checked) =>
+                    updateAlertSettings((prev) => ({ ...prev, vibrate: checked }))
+                  }
+                />
+              </div>
+            </div>
+
+            {alertSettings.sound === "custom" && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-background/40 px-3 py-2">
+                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                  {alertSettings.customSoundName
+                    ? `Archivo: ${alertSettings.customSoundName}`
+                    : "Ningún archivo elegido"}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="h-7 px-2.5 text-xs"
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  Elegir audio
+                </Button>
+              </div>
+            )}
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="audio/*"
+              onChange={handlePickAudioFile}
+              className="hidden"
             />
           </div>
         </div>
 
-        {/* Habit Synergy Banner */}
+        {/* Manual Habit Synergy Banner (only when autoCheckHabit is off) */}
         {pendingHabitSync && (
           <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-progress/40 bg-progress/10 p-4 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3">
