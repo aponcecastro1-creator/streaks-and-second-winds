@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
-export type FocusSoundPreset = "native" | "chime" | "bell" | "digital" | "custom" | "none";
+export type FocusSoundPreset = "native" | "custom" | "none";
 
 export interface FocusAlertSettings {
   sound: FocusSoundPreset;
@@ -38,7 +38,7 @@ interface FocusAlarmNativePlugin {
   }): Promise<{ ringing: boolean; alreadyHandled?: boolean; alreadyRinging?: boolean }>;
   stopAlarm(): Promise<{ ringing: boolean }>;
   getAlarmState(): Promise<FocusAlarmStatus>;
-  saveCustomAudio(options: { base64: string }): Promise<{ saved: boolean; size: number }>;
+  saveCustomAudio(options: { base64: string }): Promise<{ saved: boolean; size?: number }>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
   openExactAlarmSettings(): Promise<{ opened: boolean }>;
   openBatteryOptimizationSettings(): Promise<{ opened: boolean }>;
@@ -119,12 +119,7 @@ export function loadFocusAlertSettings(): FocusAlertSettings {
     if (!raw) return { sound: "native", vibrate: true, customSoundName: null };
     const parsed = JSON.parse(raw) as Partial<FocusAlertSettings>;
     const validSound: FocusSoundPreset =
-      parsed.sound === "native" ||
-      parsed.sound === "chime" ||
-      parsed.sound === "bell" ||
-      parsed.sound === "digital" ||
-      parsed.sound === "custom" ||
-      parsed.sound === "none"
+      parsed.sound === "native" || parsed.sound === "custom" || parsed.sound === "none"
         ? parsed.sound
         : "native";
     return {
@@ -253,7 +248,7 @@ async function ensureNativeCustomAudioSynced(): Promise<boolean> {
   }
 }
 
-async function playTonePreset(preset: "native" | "chime" | "bell" | "digital"): Promise<void> {
+async function playWebFallbackTone(): Promise<void> {
   const ctx = getAudioContext();
   if (!ctx) return;
   if (ctx.state === "suspended") {
@@ -262,76 +257,19 @@ async function playTonePreset(preset: "native" | "chime" | "bell" | "digital"): 
   if (ctx.state !== "running") return;
 
   const now = ctx.currentTime;
-
-  if (preset === "native") {
-    [0, 0.22, 0.44].forEach((offset) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const start = now + offset;
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(932.33, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.28, start + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.17);
-    });
-    return;
-  }
-
-  if (preset === "chime") {
-    const notes = [523.25, 659.25, 783.99];
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const start = now + i * 0.11;
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.28, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.55);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.58);
-    });
-    return;
-  }
-
-  if (preset === "bell") {
-    [659.25, 987.77].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const start = now + i * 0.08;
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.35, start + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.0);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 1.05);
-    });
-    return;
-  }
-
-  // digital
-  [0, 0.24, 0.48].forEach((offset) => {
+  [0, 0.22, 0.44].forEach((offset) => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     const start = now + offset;
-    osc.type = "square";
-    osc.frequency.setValueAtTime(880, start);
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(932.33, start);
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.16, start + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.28, start + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(start);
-    osc.stop(start + 0.18);
+    osc.stop(start + 0.17);
   });
 }
 
@@ -485,7 +423,6 @@ export async function startFocusAlert(
     if (settings.sound === "custom") {
       await ensureNativeCustomAudioSynced();
     }
-
     try {
       const res = await FocusAlarm.startAlarm({
         triggerAtMs,
@@ -495,17 +432,14 @@ export async function startFocusAlert(
         body,
         isTest,
       });
-
       if (!res.ringing) {
         setRingingState(false);
         return false;
       }
-
       setRingingState(true);
       safetyTimeoutId = window.setTimeout(() => {
         void stopFocusAlert();
       }, AUTO_STOP_MS);
-
       return true;
     } catch {
       // Fallback to web alert if native bridge call fails
@@ -519,10 +453,10 @@ export async function startFocusAlert(
     typeof navigator.vibrate === "function"
   ) {
     try {
-      navigator.vibrate([450, 350]);
+      navigator.vibrate([500, 350]);
       webVibrateIntervalId = window.setInterval(() => {
-        navigator.vibrate([450, 350]);
-      }, 1000);
+        navigator.vibrate([500, 350]);
+      }, 950);
     } catch {
       // Ignore vibration failures
     }
@@ -531,20 +465,16 @@ export async function startFocusAlert(
   if (settings.sound === "custom") {
     const started = await startWebCustomAudioLoop();
     if (!started) {
-      void playTonePreset("native");
+      void playWebFallbackTone();
       webLoopIntervalId = window.setInterval(() => {
-        void playTonePreset("native");
+        void playWebFallbackTone();
       }, 1200);
     }
-  } else if (settings.sound !== "none") {
-    const preset = settings.sound;
-    void playTonePreset(preset);
-    webLoopIntervalId = window.setInterval(
-      () => {
-        void playTonePreset(preset);
-      },
-      preset === "native" ? 1200 : 1450,
-    );
+  } else if (settings.sound === "native") {
+    void playWebFallbackTone();
+    webLoopIntervalId = window.setInterval(() => {
+      void playWebFallbackTone();
+    }, 1200);
   }
 
   setRingingState(true);

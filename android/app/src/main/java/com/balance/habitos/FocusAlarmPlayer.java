@@ -1,17 +1,17 @@
 package com.balance.habitos;
 
+import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
-import android.media.AudioFormat;
 import android.media.AudioManager;
-import android.media.AudioTrack;
 import android.media.MediaPlayer;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
@@ -25,14 +25,18 @@ import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.provider.Settings;
 import androidx.core.app.NotificationCompat;
 import java.io.File;
 import java.io.FileInputStream;
+import java.lang.ref.WeakReference;
 import java.text.DateFormat;
 import java.util.Date;
 
 public final class FocusAlarmPlayer {
+
     public static final String CHANNEL_ID = "balance_focus_alarm_v3";
+    public static final String CHANNEL_VIBRATE_ID = "balance_focus_alarm_vibrate_v2";
     public static final String FALLBACK_CHANNEL_ID = "balance_focus_alarm_fallback_v1";
     public static final String COUNTDOWN_CHANNEL_ID = "balance_focus_countdown_v1";
     public static final int NOTIFICATION_ID = 4109;
@@ -45,6 +49,8 @@ public final class FocusAlarmPlayer {
     private static final String KEY_STOPPED_TRIGGER = "stopped_trigger";
     private static final String KEY_PENDING_TRIGGER = "pending_trigger";
     private static final long AUTO_STOP_MS = 120_000L;
+    private static final long VIBRATE_PULSE_MS = 550L;
+    private static final long VIBRATE_INTERVAL_MS = 950L;
 
     public interface StateListener {
         void onAlarmStateChanged(boolean ringing, long activeTriggerAtMs, long stoppedTriggerAtMs);
@@ -54,17 +60,33 @@ public final class FocusAlarmPlayer {
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
     private static MediaPlayer activePlayer;
-    private static AudioTrack activeAudioTrack;
     private static Ringtone activeRingtone;
     private static ToneGenerator activeToneGenerator;
     private static Runnable toneRunnable;
+    private static Runnable vibrateRunnable;
     private static Vibrator activeVibrator;
+    private static boolean activeVibrating = false;
     private static AudioFocusRequest activeAudioFocusRequest;
     private static PowerManager.WakeLock activeWakeLock;
     private static Runnable autoStopRunnable;
     private static StateListener stateListener;
+    private static WeakReference<Activity> activeUiActivity = new WeakReference<>(null);
 
     private FocusAlarmPlayer() {}
+
+    public static void setUiActivity(Activity activity) {
+        synchronized (LOCK) {
+            activeUiActivity = new WeakReference<>(activity);
+        }
+    }
+
+    public static void clearUiActivity(Activity activity) {
+        synchronized (LOCK) {
+            if (activeUiActivity.get() == activity) {
+                activeUiActivity.clear();
+            }
+        }
+    }
 
     public static void setListener(StateListener listener) {
         synchronized (LOCK) {
@@ -96,9 +118,9 @@ public final class FocusAlarmPlayer {
     public static boolean isPlaying(Context context) {
         synchronized (LOCK) {
             return activePlayer != null
-                || activeAudioTrack != null
                 || activeRingtone != null
                 || activeToneGenerator != null
+                || activeVibrating
                 || activeVibrator != null
                 || prefs(context).getBoolean(KEY_RINGING, false);
         }
@@ -138,6 +160,23 @@ public final class FocusAlarmPlayer {
         alarmChannel.setBypassDnd(true);
         nm.createNotificationChannel(alarmChannel);
 
+        NotificationChannel alarmVibrateChannel = new NotificationChannel(
+            CHANNEL_VIBRATE_ID,
+            "Alarma de enfoque con vibración",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        alarmVibrateChannel.setDescription("Alarma continua con vibración al finalizar el temporizador.");
+        AudioAttributes vibrateChannelAttrs = new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
+        alarmVibrateChannel.setSound(null, vibrateChannelAttrs);
+        alarmVibrateChannel.enableVibration(true);
+        alarmVibrateChannel.setVibrationPattern(new long[] { 0, 550, 350 });
+        alarmVibrateChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        alarmVibrateChannel.setBypassDnd(true);
+        nm.createNotificationChannel(alarmVibrateChannel);
+
         NotificationChannel fallbackChannel = new NotificationChannel(
             FALLBACK_CHANNEL_ID,
             "Alarma de respaldo",
@@ -155,7 +194,7 @@ public final class FocusAlarmPlayer {
             );
         }
         fallbackChannel.enableVibration(true);
-        fallbackChannel.setVibrationPattern(new long[] { 0, 500, 350, 500, 350 });
+        fallbackChannel.setVibrationPattern(new long[] { 0, 550, 350, 550, 350 });
         fallbackChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         fallbackChannel.setBypassDnd(true);
         nm.createNotificationChannel(fallbackChannel);
@@ -213,7 +252,21 @@ public final class FocusAlarmPlayer {
     }
 
     public static Notification buildNotification(Context context, String title, String body) {
-        return buildNotificationOnChannel(context, CHANNEL_ID, title, body);
+        return buildNotification(context, title, body, false);
+    }
+
+    public static Notification buildNotification(
+        Context context,
+        String title,
+        String body,
+        boolean vibrate
+    ) {
+        return buildNotificationOnChannel(
+            context,
+            vibrate ? CHANNEL_VIBRATE_ID : CHANNEL_ID,
+            title,
+            body
+        );
     }
 
     private static Notification buildNotificationOnChannel(
@@ -299,13 +352,17 @@ public final class FocusAlarmPlayer {
     ) {
         Context appContext = context.getApplicationContext();
         cancelCountdownNotification(appContext);
-        startAudioAndVibrateOnly(appContext, soundMode, vibrate, triggerAtMs);
+        startAudioAndVibrateOnly(context, soundMode, vibrate, triggerAtMs);
+
         NotificationManager nm = (NotificationManager) appContext.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
             try {
+                String channel = !"none".equals(soundMode)
+                    ? FALLBACK_CHANNEL_ID
+                    : (vibrate ? CHANNEL_VIBRATE_ID : CHANNEL_ID);
                 Notification notification = buildNotificationOnChannel(
                     appContext,
-                    FALLBACK_CHANNEL_ID,
+                    channel,
                     title,
                     body
                 );
@@ -324,6 +381,7 @@ public final class FocusAlarmPlayer {
         long triggerAtMs
     ) {
         Context appContext = context.getApplicationContext();
+        Context callerContext = context != null ? context : appContext;
         synchronized (LOCK) {
             stopMediaAndVibratorLocked(appContext);
             acquireWakeLockLocked(appContext);
@@ -343,14 +401,7 @@ public final class FocusAlarmPlayer {
 
             if (!"none".equals(soundMode)) {
                 requestAlarmAudioFocusLocked(appContext, alarmAttrs);
-                boolean started;
-
-                if ("bell".equals(soundMode) || "chime".equals(soundMode) || "digital".equals(soundMode)) {
-                    started = startAudioTrackPresetLocked(soundMode, alarmAttrs);
-                } else {
-                    started = startMediaPlayerLocked(appContext, soundMode, alarmAttrs);
-                }
-
+                boolean started = startMediaPlayerLocked(appContext, soundMode, alarmAttrs);
                 if (!started) {
                     started = startRingtoneFallbackLocked(appContext, alarmAttrs);
                 }
@@ -360,7 +411,7 @@ public final class FocusAlarmPlayer {
             }
 
             if (vibrate) {
-                startVibratorLocked(appContext, alarmAttrs);
+                startVibratorLocked(callerContext, alarmAttrs);
             }
 
             scheduleAutoStopLocked(appContext);
@@ -435,81 +486,6 @@ public final class FocusAlarmPlayer {
             activeAudioFocusRequest = req;
         } catch (Exception ignored) {
             // Ignore audio focus errors
-        }
-    }
-
-    private static boolean startAudioTrackPresetLocked(String preset, AudioAttributes alarmAttrs) {
-        try {
-            final int sampleRate = 22050;
-            final double durationSec = 1.4;
-            final int totalSamples = (int) (sampleRate * durationSec);
-            short[] pcm = new short[totalSamples];
-
-            for (int i = 0; i < totalSamples; i++) {
-                double t = (double) i / sampleRate;
-                double val = 0.0;
-
-                if ("chime".equals(preset)) {
-                    double[] freqs = { 523.25, 659.25, 783.99 };
-                    double[] starts = { 0.0, 0.14, 0.28 };
-                    for (int n = 0; n < freqs.length; n++) {
-                        if (t >= starts[n]) {
-                            double dt = t - starts[n];
-                            double env = Math.min(1.0, dt / 0.015) * Math.exp(-dt * 4.5);
-                            val += 0.35 * env * Math.sin(2.0 * Math.PI * freqs[n] * dt);
-                        }
-                    }
-                } else if ("bell".equals(preset)) {
-                    double env1 = Math.min(1.0, t / 0.012) * Math.exp(-t * 3.2);
-                    val += 0.45 * env1 * Math.sin(2.0 * Math.PI * 659.25 * t);
-                    if (t >= 0.08) {
-                        double dt = t - 0.08;
-                        double env2 = Math.min(1.0, dt / 0.012) * Math.exp(-dt * 3.2);
-                        val += 0.40 * env2 * Math.sin(2.0 * Math.PI * 987.77 * dt);
-                    }
-                } else {
-                    // digital
-                    double[] starts = { 0.0, 0.24, 0.48 };
-                    for (double start : starts) {
-                        if (t >= start && t < start + 0.14) {
-                            double dt = t - start;
-                            double env = Math.min(1.0, dt / 0.006) * Math.min(1.0, (start + 0.14 - t) / 0.01);
-                            double sq = Math.sin(2.0 * Math.PI * 880.0 * dt) >= 0 ? 1.0 : -1.0;
-                            val += 0.32 * env * sq;
-                        }
-                    }
-                }
-
-                if (val > 1.0) val = 1.0;
-                if (val < -1.0) val = -1.0;
-                pcm[i] = (short) (val * 32767.0);
-            }
-
-            AudioFormat format = new AudioFormat.Builder()
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(sampleRate)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                .build();
-
-            AudioTrack track = new AudioTrack.Builder()
-                .setAudioAttributes(alarmAttrs)
-                .setAudioFormat(format)
-                .setBufferSizeInBytes(pcm.length * 2)
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .build();
-
-            if (track.getState() != AudioTrack.STATE_INITIALIZED) {
-                track.release();
-                return false;
-            }
-
-            track.write(pcm, 0, pcm.length);
-            track.setLoopPoints(0, pcm.length, -1);
-            track.play();
-            activeAudioTrack = track;
-            return true;
-        } catch (Exception ignored) {
-            return false;
         }
     }
 
@@ -608,31 +584,106 @@ public final class FocusAlarmPlayer {
         }
     }
 
-    private static void startVibratorLocked(Context appContext, AudioAttributes alarmAttrs) {
+    private static int readSystemIntSafe(ContentResolver cr, String key, int fallback) {
         try {
-            Vibrator vib;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                VibratorManager vm = (VibratorManager) appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
-                vib = vm != null ? vm.getDefaultVibrator() : null;
-            } else {
-                vib = (Vibrator) appContext.getSystemService(Context.VIBRATOR_SERVICE);
-            }
+            return Settings.System.getInt(cr, key, fallback);
+        } catch (Exception ignored) {
+            return fallback;
+        }
+    }
 
-            if (vib != null && vib.hasVibrator()) {
-                VibrationEffect effect = VibrationEffect.createWaveform(new long[] { 0, 450, 350 }, 0);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    VibrationAttributes vibAttrs = new VibrationAttributes.Builder()
-                        .setUsage(VibrationAttributes.USAGE_ALARM)
-                        .build();
-                    vib.vibrate(effect, vibAttrs);
-                } else {
-                    vib.vibrate(effect, alarmAttrs);
+    private static int resolveVibrationUsage(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return 0;
+        }
+        ContentResolver cr = context.getContentResolver();
+        int alarmIntensity = readSystemIntSafe(cr, "alarm_vibration_intensity", -1);
+        int ringIntensity = readSystemIntSafe(cr, "ring_vibration_intensity", -1);
+        int notifIntensity = readSystemIntSafe(cr, "notification_vibration_intensity", -1);
+
+        if (alarmIntensity > 0) {
+            return VibrationAttributes.USAGE_ALARM;
+        }
+        if (ringIntensity > 0) {
+            return VibrationAttributes.USAGE_RINGTONE;
+        }
+        if (notifIntensity > 0) {
+            return VibrationAttributes.USAGE_NOTIFICATION;
+        }
+        return alarmIntensity == 0
+            ? VibrationAttributes.USAGE_RINGTONE
+            : VibrationAttributes.USAGE_ALARM;
+    }
+
+    private static Context resolveBestVibrationContext(Context fallbackContext) {
+        Activity ui = activeUiActivity.get();
+        if (ui != null && !ui.isFinishing() && !ui.isDestroyed()) {
+            return ui;
+        }
+        return fallbackContext;
+    }
+
+    private static Vibrator obtainVibrator(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibratorManager vm = (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            if (vm != null) {
+                Vibrator defaultVib = vm.getDefaultVibrator();
+                if (defaultVib != null && defaultVib.hasVibrator()) {
+                    return defaultVib;
                 }
-                activeVibrator = vib;
+            }
+        }
+        Vibrator legacy = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+        if (legacy != null && legacy.hasVibrator()) {
+            return legacy;
+        }
+        return null;
+    }
+
+    private static void triggerSingleVibrationPulseLocked(Context fallbackContext, AudioAttributes alarmAttrs) {
+        try {
+            Context vibContext = resolveBestVibrationContext(fallbackContext);
+            Vibrator vib = obtainVibrator(vibContext);
+            if (vib == null && vibContext != fallbackContext) {
+                vibContext = fallbackContext;
+                vib = obtainVibrator(vibContext);
+            }
+            if (vib == null) return;
+
+            activeVibrator = vib;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                VibrationEffect pulse = VibrationEffect.createOneShot(
+                    VIBRATE_PULSE_MS,
+                    VibrationEffect.DEFAULT_AMPLITUDE
+                );
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    int usage = resolveVibrationUsage(vibContext);
+                    VibrationAttributes vibAttrs = VibrationAttributes.createForUsage(usage);
+                    vib.vibrate(pulse, vibAttrs);
+                } else {
+                    vib.vibrate(pulse, alarmAttrs);
+                }
+            } else {
+                vib.vibrate(VIBRATE_PULSE_MS);
             }
         } catch (Exception ignored) {
             // Ignore vibration failures
         }
+    }
+
+    private static void startVibratorLocked(Context vibContext, AudioAttributes alarmAttrs) {
+        activeVibrating = true;
+        vibrateRunnable = new Runnable() {
+            @Override
+            public void run() {
+                synchronized (LOCK) {
+                    if (!activeVibrating) return;
+                    triggerSingleVibrationPulseLocked(vibContext, alarmAttrs);
+                    MAIN_HANDLER.postDelayed(this, VIBRATE_INTERVAL_MS);
+                }
+            }
+        };
+        MAIN_HANDLER.post(vibrateRunnable);
     }
 
     private static void scheduleAutoStopLocked(Context appContext) {
@@ -652,6 +703,11 @@ public final class FocusAlarmPlayer {
             MAIN_HANDLER.removeCallbacks(toneRunnable);
             toneRunnable = null;
         }
+        activeVibrating = false;
+        if (vibrateRunnable != null) {
+            MAIN_HANDLER.removeCallbacks(vibrateRunnable);
+            vibrateRunnable = null;
+        }
         if (activeToneGenerator != null) {
             try {
                 activeToneGenerator.stopTone();
@@ -664,19 +720,6 @@ public final class FocusAlarmPlayer {
                 // Ignore
             }
             activeToneGenerator = null;
-        }
-        if (activeAudioTrack != null) {
-            try {
-                activeAudioTrack.stop();
-            } catch (Exception ignored) {
-                // Ignore
-            }
-            try {
-                activeAudioTrack.release();
-            } catch (Exception ignored) {
-                // Ignore
-            }
-            activeAudioTrack = null;
         }
         if (activeRingtone != null) {
             try {

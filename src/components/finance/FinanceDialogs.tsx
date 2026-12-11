@@ -139,7 +139,6 @@ export function NewTransactionDialog({
       toast.error("Ingresa un monto válido mayor a 0.");
       return;
     }
-
     const catLabel =
       FINANCE_CATEGORIES.find((c) => c.key === category)?.label ?? FINANCE_TYPE_META[type].label;
     const cleanDesc = description.trim() || catLabel;
@@ -162,16 +161,16 @@ export function NewTransactionDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
+      <DialogContent className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-md overflow-x-hidden overflow-y-auto rounded-2xl">
+        <DialogHeader className="min-w-0 pr-6 text-left">
           <DialogTitle>Nuevo movimiento</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-left">
             Registra cómo se mueve tu balanza financiera hoy.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div className="space-y-1.5">
+        <form onSubmit={onSubmit} className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-1.5">
             <Label>Tipo de movimiento</Label>
             <div className="grid grid-cols-2 gap-2">
               {TX_TYPES.map((item) => {
@@ -183,21 +182,21 @@ export function NewTransactionDialog({
                     type="button"
                     onClick={() => handleSelectType(item.key)}
                     className={cn(
-                      "flex touch-manipulation items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-colors",
+                      "flex min-w-0 touch-manipulation items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-colors",
                       active
                         ? item.activeClass
                         : "border-border bg-muted/40 text-muted-foreground hover:text-foreground",
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
-                    <span className="leading-tight">{item.label}</span>
+                    <span className="truncate leading-tight">{item.label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="finance-amount">Monto ({currencySymbol})</Label>
             <Input
               id="finance-amount"
@@ -206,7 +205,6 @@ export function NewTransactionDialog({
               step="0.01"
               min="0.01"
               required
-              autoFocus
               placeholder="0.00"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
@@ -214,7 +212,7 @@ export function NewTransactionDialog({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label>Categoría</Label>
             <div className="grid grid-cols-4 gap-1.5">
               {FINANCE_CATEGORIES.map((cat) => {
@@ -226,21 +224,21 @@ export function NewTransactionDialog({
                     type="button"
                     onClick={() => setCategory(cat.key)}
                     className={cn(
-                      "flex touch-manipulation flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-medium transition-colors",
+                      "flex min-w-0 touch-manipulation flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-[11px] font-medium transition-colors",
                       active
                         ? "border-progress/50 bg-progress/15 text-progress"
                         : "border-border bg-background/60 text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    <Icon className="h-4 w-4" />
-                    <span className="truncate">{cat.label}</span>
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="w-full truncate text-center">{cat.label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="finance-desc">Descripción (opcional)</Label>
             <Input
               id="finance-desc"
@@ -291,7 +289,6 @@ export function FinanceSettingsDialog({
     e.preventDefault();
     const parsedBudget = Math.max(0, Number(dailyBudget) || 0);
     const parsedGoal = Math.max(0, Number(monthlyGoal) || 0);
-
     try {
       await saveSettings.mutateAsync({
         daily_budget: Math.round(parsedBudget * 100) / 100,
@@ -307,16 +304,16 @@ export function FinanceSettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
+      <DialogContent className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-sm overflow-x-hidden overflow-y-auto rounded-2xl">
+        <DialogHeader className="min-w-0 pr-6 text-left">
           <DialogTitle>Configurar Finanzas</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-left">
             Ajusta tu límite diario de gasto y tu meta mensual de ahorro.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div className="space-y-1.5">
+        <form onSubmit={onSubmit} className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="daily-budget">Presupuesto diario ({currency})</Label>
             <Input
               id="daily-budget"
@@ -331,7 +328,7 @@ export function FinanceSettingsDialog({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="monthly-goal">Meta de ahorro mensual ({currency})</Label>
             <Input
               id="monthly-goal"
@@ -346,10 +343,10 @@ export function FinanceSettingsDialog({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="currency-symbol">Moneda</Label>
             <Select value={currency} onValueChange={setCurrency}>
-              <SelectTrigger id="currency-symbol">
+              <SelectTrigger id="currency-symbol" className="w-full min-w-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

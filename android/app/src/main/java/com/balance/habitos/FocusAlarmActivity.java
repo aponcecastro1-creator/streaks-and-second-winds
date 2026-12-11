@@ -15,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.lang.ref.WeakReference;
 
 public class FocusAlarmActivity extends AppCompatActivity {
+
     private static WeakReference<FocusAlarmActivity> activeActivity = new WeakReference<>(null);
 
     public static void finishIfOpen() {
@@ -37,14 +38,13 @@ public class FocusAlarmActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-
         activeActivity = new WeakReference<>(this);
+        FocusAlarmPlayer.setUiActivity(this);
 
         String title = getIntent().getStringExtra("title");
         String body = getIntent().getStringExtra("body");
@@ -123,7 +123,20 @@ public class FocusAlarmActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        FocusAlarmPlayer.setUiActivity(this);
+    }
+
+    @Override
+    protected void onPause() {
+        FocusAlarmPlayer.clearUiActivity(this);
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
+        FocusAlarmPlayer.clearUiActivity(this);
         if (activeActivity.get() == this) {
             activeActivity.clear();
         }

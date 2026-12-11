@@ -32,7 +32,6 @@ export const habitsQueryOptions = () =>
     queryKey: ["habits"],
     queryFn: async (): Promise<HabitWithChecks[]> => {
       const userId = await getCurrentUserId();
-
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         return userId ? readOfflineHabits(userId) : [];
       }
@@ -78,10 +77,27 @@ export function useCreateHabit() {
         const { data, error } = await supabase
           .from("habits")
           .insert({ ...values, start_date: startDate })
-          .select("id")
+          .select("*, habit_checks(check_date)")
           .single();
         if (error) throw error;
-        return data;
+
+        const created: HabitWithChecks = {
+          ...(data as HabitRow),
+          habit_checks: Array.isArray((data as { habit_checks?: { check_date: string }[] }).habit_checks)
+            ? (data as { habit_checks: { check_date: string }[] }).habit_checks
+            : [],
+        };
+
+        qc.setQueryData<HabitWithChecks[]>(["habits"], (old) => {
+          const list = old ?? [];
+          return list.some((h) => h.id === created.id) ? list : [...list, created];
+        });
+        if (userId) {
+          const next = qc.getQueryData<HabitWithChecks[]>(["habits"]);
+          if (next) saveOfflineHabits(userId, next);
+        }
+
+        return created;
       } catch (error) {
         if (userId && isOfflineOrNetworkError(error)) {
           return runOffline();
@@ -119,6 +135,13 @@ export function useUpdateHabit() {
       try {
         const { error } = await supabase.from("habits").update(values).eq("id", id);
         if (error) throw error;
+        qc.setQueryData<HabitWithChecks[]>(["habits"], (old) =>
+          old?.map((h) => (h.id === id ? { ...h, ...values } : h)),
+        );
+        if (userId) {
+          const next = qc.getQueryData<HabitWithChecks[]>(["habits"]);
+          if (next) saveOfflineHabits(userId, next);
+        }
       } catch (error) {
         if (userId && isOfflineOrNetworkError(error)) {
           runOffline();
@@ -155,6 +178,11 @@ export function useDeleteHabit() {
       try {
         const { error } = await supabase.from("habits").delete().eq("id", id);
         if (error) throw error;
+        qc.setQueryData<HabitWithChecks[]>(["habits"], (old) => old?.filter((h) => h.id !== id));
+        if (userId) {
+          const next = qc.getQueryData<HabitWithChecks[]>(["habits"]);
+          if (next) saveOfflineHabits(userId, next);
+        }
       } catch (error) {
         if (userId && isOfflineOrNetworkError(error)) {
           runOffline();
@@ -197,7 +225,6 @@ export function useToggleCheck() {
               : [...habit.habit_checks, { check_date: date }],
           },
     );
-
     qc.setQueryData<HabitWithChecks[]>(["habits"], updated);
 
     const userId = await getCurrentUserId();

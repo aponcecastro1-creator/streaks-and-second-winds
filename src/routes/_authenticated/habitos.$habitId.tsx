@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Flame, Pencil, Skull, Target, Trash2, Trophy, XCircle } from "lucide-react";
-import { lazy, Suspense, useMemo, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CheckTodayButton } from "@/components/habit/CheckTodayButton";
 import { HabitCalendar } from "@/components/habit/HabitCalendar";
@@ -34,8 +34,13 @@ const HabitChart = lazy(() =>
 
 export const Route = createFileRoute("/_authenticated/habitos/$habitId")({
   loader: async ({ context, params }) => {
-    const habits = await context.queryClient.ensureQueryData(habitsQueryOptions());
-    if (!habits.some((h) => h.id === params.habitId)) throw notFound();
+    let habits = await context.queryClient.ensureQueryData(habitsQueryOptions());
+    if (!habits.some((h) => h.id === params.habitId)) {
+      habits = await context.queryClient.fetchQuery(habitsQueryOptions());
+    }
+    if (!habits.some((h) => h.id === params.habitId)) {
+      throw redirect({ to: "/habitos" });
+    }
   },
   head: () => ({
     meta: [
@@ -47,14 +52,6 @@ export const Route = createFileRoute("/_authenticated/habitos/$habitId")({
       { property: "og:description", content: "Avance, retroceso, punto medio y consecuencias de abandonar tu hábito." },
     ],
   }),
-  notFoundComponent: () => (
-    <main className="mx-auto max-w-3xl px-4 py-20 text-center">
-      <h1 className="text-3xl font-bold">Este hábito no existe</h1>
-      <Link to="/habitos" className="mt-6 inline-block text-progress hover:underline">
-        Volver a mis hábitos
-      </Link>
-    </main>
-  ),
   component: HabitDetail,
 });
 
@@ -79,15 +76,14 @@ function HabitDetail() {
     [habit, today],
   );
 
+  useEffect(() => {
+    if (!habit || !state) {
+      void navigate({ to: "/habitos", replace: true });
+    }
+  }, [habit, state, navigate]);
+
   if (!habit || !state) {
-    return (
-      <main className="mx-auto max-w-3xl px-4 py-20 text-center">
-        <h1 className="text-3xl font-bold">Este hábito ya no existe</h1>
-        <Link to="/habitos" className="mt-6 inline-block text-progress hover:underline">
-          Volver a mis hábitos
-        </Link>
-      </main>
-    );
+    return null;
   }
 
   const onDelete = async () => {
@@ -301,7 +297,7 @@ function HabitDetail() {
           <HabitCalendar state={state} today={today} />
         </div>
         <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-card sm:p-6">
-          <h2 className="mb-4 text-xl font-bold">Fases</h2>
+          <h2 className="text-xl font-bold">Fases</h2>
           <PhaseLadder current={state.phase} identity={habit.identity_label} counterpart={habit.counterpart_label} />
         </div>
       </section>

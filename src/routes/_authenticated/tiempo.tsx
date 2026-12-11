@@ -132,6 +132,7 @@ export function TimeView() {
   const [alertSettings, setAlertSettings] = useState<FocusAlertSettings>(() =>
     loadFocusAlertSettings(),
   );
+  const [alarmDialogOpen, setAlarmDialogOpen] = useState(false);
   const [isAlarmRinging, setIsAlarmRinging] = useState(() => isFocusAlarmRinging());
   const [alarmContextLabel, setAlarmContextLabel] = useState<string>(
     "Tu temporizador de enfoque ha finalizado.",
@@ -244,6 +245,7 @@ export function TimeView() {
       if (snapshot.startedAt !== null && lastCompletedStartRef.current === snapshot.startedAt) {
         return;
       }
+
       completingRef.current = true;
       if (snapshot.startedAt !== null) {
         lastCompletedStartRef.current = snapshot.startedAt;
@@ -336,7 +338,6 @@ export function TimeView() {
 
     checkTick();
     const interval = window.setInterval(checkTick, 250);
-
     const onVisible = () => {
       if (document.visibilityState === "visible") checkTick();
     };
@@ -381,6 +382,16 @@ export function TimeView() {
       !nativePermissions.exactAlarmAllowed ||
       !nativePermissions.batteryUnrestricted ||
       !nativePermissions.fullScreenAllowed);
+
+  const alarmSummary = useMemo(() => {
+    const soundLabel =
+      alertSettings.sound === "native"
+        ? "Alarma del celular"
+        : alertSettings.sound === "custom"
+          ? alertSettings.customSoundName || "Audio del celular"
+          : "Sin sonido";
+    return alertSettings.vibrate ? `${soundLabel} · Vibrar` : soundLabel;
+  }, [alertSettings]);
 
   const startOrResume = () => {
     prepareFocusAlert();
@@ -813,195 +824,37 @@ export function TimeView() {
             </div>
           )}
 
-          {/* Alarm Settings (ONLY in Temporizador mode) */}
+          {/* Compact Alarm Button (ONLY in Temporizador mode) */}
           {timerState.mode === "timer" && (
-            <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground sm:text-sm">
-                  <Bell className="h-4 w-4 text-midpoint" />
-                  Alarma al terminar
-                </span>
-
-                <Button
-                  type="button"
-                  variant={isAlarmRinging ? "regress" : "outline"}
-                  size="sm"
-                  onClick={handleToggleTestAlarm}
-                  className="h-7 px-2.5 text-xs"
-                >
-                  {isAlarmRinging ? (
-                    <>
-                      <VolumeX className="h-3.5 w-3.5" />
-                      Detener
-                    </>
-                  ) : (
-                    <>
-                      <Volume2 className="h-3.5 w-3.5" />
-                      Probar
-                    </>
-                  )}
-                </Button>
-              </div>
-
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="focus-sound" className="text-xs text-muted-foreground">
-                    Sonido de alarma
-                  </Label>
-                  <Select
-                    value={alertSettings.sound}
-                    onValueChange={(value) => {
-                      const nextSound = value as FocusSoundPreset;
-                      if (isAlarmRinging) {
-                        void stopFocusAlert();
-                      }
-                      updateAlertSettings((prev) => ({ ...prev, sound: nextSound }));
-                      if (nextSound === "custom" && !alertSettings.customSoundName) {
-                        fileInputRef.current?.click();
-                      }
-                    }}
-                  >
-                    <SelectTrigger id="focus-sound" className="h-9 text-xs sm:text-sm">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="native">Alarma del celular</SelectItem>
-                      <SelectItem value="custom">Audio de mi celular</SelectItem>
-                      <SelectItem value="bell">Timbre clásico</SelectItem>
-                      <SelectItem value="chime">Campana suave</SelectItem>
-                      <SelectItem value="digital">Alarma digital</SelectItem>
-                      <SelectItem value="none">Sin sonido</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/50 px-3 py-2 sm:h-9 sm:self-end">
-                  <Label
-                    htmlFor="focus-vibrate"
-                    className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium"
-                  >
-                    <Vibrate className="h-3.5 w-3.5 text-muted-foreground" />
-                    Vibrar al terminar
-                  </Label>
-                  <Switch
-                    id="focus-vibrate"
-                    checked={alertSettings.vibrate}
-                    onCheckedChange={(checked) =>
-                      updateAlertSettings((prev) => ({ ...prev, vibrate: checked }))
-                    }
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAlarmDialogOpen(true)}
+              className="w-full min-w-0 justify-between gap-3 overflow-hidden rounded-xl px-3.5 py-2.5"
+            >
+              <span className="inline-flex shrink-0 items-center gap-2 text-xs font-semibold sm:text-sm">
+                <Bell className="h-4 w-4 text-midpoint" />
+                Configurar alarma
+                {missingAnyNativePermission && (
+                  <span
+                    className="inline-block h-2 w-2 rounded-full bg-midpoint"
+                    aria-label="Faltan permisos de alarma"
                   />
-                </div>
-              </div>
-
-              {alertSettings.sound === "custom" && (
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-background/40 px-3 py-2">
-                  <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                    {alertSettings.customSoundName
-                      ? `Archivo: ${alertSettings.customSoundName}`
-                      : "Ningún archivo elegido"}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="h-7 px-2.5 text-xs"
-                  >
-                    <FolderOpen className="h-3.5 w-3.5" />
-                    Elegir audio
-                  </Button>
-                </div>
-              )}
-
-              {/* Android Native Permissions (only shown while any permission is missing) */}
-              {missingAnyNativePermission && (
-                <div className="mt-3 rounded-lg border border-midpoint/40 bg-midpoint/10 px-3 py-2.5">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                    <ShieldCheck className="h-3.5 w-3.5 text-midpoint" />
-                    Activa estos permisos para sonar con pantalla bloqueada
-                  </div>
-
-                  <div className="mt-2 space-y-1.5">
-                    {!nativePermissions.notificationsAllowed && (
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-muted-foreground">Notificaciones</span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            void requestNativeNotificationPermission().then(() =>
-                              refreshNativeStatus(),
-                            )
-                          }
-                          className="h-6 px-2 text-[11px]"
-                        >
-                          Permitir
-                        </Button>
-                      </div>
-                    )}
-
-                    {!nativePermissions.exactAlarmAllowed && (
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-muted-foreground">Alarmas exactas</span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => void openExactAlarmPermissionSettings()}
-                          className="h-6 px-2 text-[11px]"
-                        >
-                          Activar
-                        </Button>
-                      </div>
-                    )}
-
-                    {!nativePermissions.batteryUnrestricted && (
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-muted-foreground">
-                          Segundo plano sin restricciones
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => void openBatteryOptimizationPermissionSettings()}
-                          className="h-6 px-2 text-[11px]"
-                        >
-                          Activar
-                        </Button>
-                      </div>
-                    )}
-
-                    {!nativePermissions.fullScreenAllowed && (
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-muted-foreground">
-                          Mostrar en pantalla bloqueada
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => void openFullScreenPermissionSettings()}
-                          className="h-6 px-2 text-[11px]"
-                        >
-                          Activar
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="audio/*"
-                onChange={handlePickAudioFile}
-                className="hidden"
-              />
-            </div>
+                )}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-right text-xs font-normal text-muted-foreground">
+                {alarmSummary}
+              </span>
+            </Button>
           )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="audio/*"
+            onChange={handlePickAudioFile}
+            className="hidden"
+          />
         </div>
 
         {/* Manual Habit Synergy Banner (only when autoCheckHabit is off) */}
@@ -1064,7 +917,6 @@ export function TimeView() {
                 hour: "2-digit",
                 minute: "2-digit",
               });
-
               return (
                 <li
                   key={session.id}
@@ -1108,16 +960,198 @@ export function TimeView() {
         )}
       </section>
 
+      {/* Alarm Settings Modal */}
+      <Dialog open={alarmDialogOpen} onOpenChange={setAlarmDialogOpen}>
+        <DialogContent className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-md overflow-x-hidden overflow-y-auto rounded-2xl">
+          <DialogHeader className="min-w-0 pr-6 text-left">
+            <DialogTitle className="flex items-center gap-2">
+              <Bell className="h-4 w-4 shrink-0 text-midpoint" />
+              Configurar alarma
+            </DialogTitle>
+            <DialogDescription>
+              Elige cómo quieres recibir el aviso cuando termine tu temporizador.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="min-w-0 w-full space-y-4 py-1">
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="focus-sound" className="text-xs text-muted-foreground">
+                Sonido de alarma
+              </Label>
+              <Select
+                value={alertSettings.sound}
+                onValueChange={(value) => {
+                  const nextSound = value as FocusSoundPreset;
+                  if (isAlarmRinging) {
+                    void stopFocusAlert();
+                  }
+                  updateAlertSettings((prev) => ({ ...prev, sound: nextSound }));
+                  if (nextSound === "custom" && !alertSettings.customSoundName) {
+                    fileInputRef.current?.click();
+                  }
+                }}
+              >
+                <SelectTrigger id="focus-sound" className="w-full min-w-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="native">Alarma del celular</SelectItem>
+                  <SelectItem value="custom">Audio del celular</SelectItem>
+                  <SelectItem value="none">Sin sonido</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {alertSettings.sound === "custom" && (
+              <div className="flex min-w-0 w-full items-center justify-between gap-2 overflow-hidden rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2">
+                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                  {alertSettings.customSoundName
+                    ? `Archivo: ${alertSettings.customSoundName}`
+                    : "Ningún archivo elegido"}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="h-7 shrink-0 px-2.5 text-xs"
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  Elegir
+                </Button>
+              </div>
+            )}
+
+            <div className="flex min-w-0 w-full items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 px-3.5 py-2.5">
+              <Label
+                htmlFor="focus-vibrate"
+                className="inline-flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm font-medium"
+              >
+                <Vibrate className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span className="truncate">Vibrar al terminar</span>
+              </Label>
+              <Switch
+                id="focus-vibrate"
+                checked={alertSettings.vibrate}
+                onCheckedChange={(checked) =>
+                  updateAlertSettings((prev) => ({ ...prev, vibrate: checked }))
+                }
+              />
+            </div>
+
+            {missingAnyNativePermission && (
+              <div className="min-w-0 w-full rounded-xl border border-midpoint/40 bg-midpoint/10 px-3.5 py-3">
+                <div className="flex items-start gap-1.5 text-xs font-semibold text-foreground">
+                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-midpoint" />
+                  <span>Activa estos permisos para sonar con pantalla bloqueada</span>
+                </div>
+                <div className="mt-2 space-y-2">
+                  {!nativePermissions.notificationsAllowed && (
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0 flex-1 text-muted-foreground">Notificaciones</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          void requestNativeNotificationPermission().then(() =>
+                            refreshNativeStatus(),
+                          )
+                        }
+                        className="h-7 shrink-0 px-2.5 text-[11px]"
+                      >
+                        Permitir
+                      </Button>
+                    </div>
+                  )}
+                  {!nativePermissions.exactAlarmAllowed && (
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0 flex-1 text-muted-foreground">Alarmas exactas</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void openExactAlarmPermissionSettings()}
+                        className="h-7 shrink-0 px-2.5 text-[11px]"
+                      >
+                        Activar
+                      </Button>
+                    </div>
+                  )}
+                  {!nativePermissions.batteryUnrestricted && (
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0 flex-1 text-muted-foreground">
+                        Segundo plano sin restricciones
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void openBatteryOptimizationPermissionSettings()}
+                        className="h-7 shrink-0 px-2.5 text-[11px]"
+                      >
+                        Activar
+                      </Button>
+                    </div>
+                  )}
+                  {!nativePermissions.fullScreenAllowed && (
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0 flex-1 text-muted-foreground">
+                        Mostrar en pantalla bloqueada
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void openFullScreenPermissionSettings()}
+                        className="h-7 shrink-0 px-2.5 text-[11px]"
+                      >
+                        Activar
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="min-w-0 flex-row flex-wrap items-center justify-between gap-2 pt-1 sm:justify-between">
+            <Button
+              type="button"
+              variant={isAlarmRinging ? "regress" : "outline"}
+              size="sm"
+              disabled={alertSettings.sound === "none" && !alertSettings.vibrate}
+              onClick={handleToggleTestAlarm}
+            >
+              {isAlarmRinging ? (
+                <>
+                  <VolumeX className="h-4 w-4" />
+                  Detener
+                </>
+              ) : (
+                <>
+                  <Volume2 className="h-4 w-4" />
+                  Probar
+                </>
+              )}
+            </Button>
+            <Button type="button" variant="hero" size="sm" onClick={() => setAlarmDialogOpen(false)}>
+              Listo
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Stoppable Alarm Dialog */}
       <Dialog
-        open={isAlarmRinging}
+        open={isAlarmRinging && !alarmDialogOpen}
         onOpenChange={(open) => {
           if (!open) {
             void stopFocusAlert();
           }
         }}
       >
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-2xl">
           <DialogHeader className="items-center text-center">
             <div className="mb-2 flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl border border-regress/40 bg-regress/15 text-regress">
               <Bell className="h-7 w-7" />

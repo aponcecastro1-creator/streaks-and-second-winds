@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.IBinder;
 
 public class FocusAlarmService extends Service {
+
     public static final String ACTION_START_COUNTDOWN = "com.balance.habitos.ACTION_START_COUNTDOWN_SERVICE";
     public static final String ACTION_START_ALARM = "com.balance.habitos.ACTION_START_ALARM_SERVICE";
 
@@ -64,7 +65,7 @@ public class FocusAlarmService extends Service {
         boolean vibrate = intent.getBooleanExtra("vibrate", true);
         String body = intent.getStringExtra("body");
 
-        Notification alarmNotification = FocusAlarmPlayer.buildNotification(this, title, body);
+        Notification alarmNotification = FocusAlarmPlayer.buildNotification(this, title, body, vibrate);
         enterForeground(FocusAlarmPlayer.NOTIFICATION_ID, alarmNotification);
         FocusAlarmPlayer.cancelCountdownNotification(this);
 

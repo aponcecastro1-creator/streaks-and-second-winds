@@ -25,6 +25,7 @@ import java.io.FileOutputStream;
 
 @CapacitorPlugin(name = "FocusAlarm")
 public class FocusAlarmPlugin extends Plugin {
+
     private static final int ALARM_REQUEST_CODE = 4105;
     private static final int NOTIF_PERM_REQUEST_CODE = 4102;
     private static boolean askedNotificationThisSession = false;
@@ -41,11 +42,25 @@ public class FocusAlarmPlugin extends Plugin {
     @Override
     public void load() {
         FocusAlarmPlayer.createNotificationChannel(getContext());
+        FocusAlarmPlayer.setUiActivity(getActivity());
         FocusAlarmPlayer.setListener(playerListener);
     }
 
     @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        FocusAlarmPlayer.setUiActivity(getActivity());
+    }
+
+    @Override
+    protected void handleOnPause() {
+        FocusAlarmPlayer.clearUiActivity(getActivity());
+        super.handleOnPause();
+    }
+
+    @Override
     protected void handleOnDestroy() {
+        FocusAlarmPlayer.clearUiActivity(getActivity());
         FocusAlarmPlayer.clearListener(playerListener);
         super.handleOnDestroy();
     }
@@ -233,6 +248,7 @@ public class FocusAlarmPlugin extends Plugin {
     @PluginMethod
     public void startAlarm(PluginCall call) {
         Context context = getContext();
+        FocusAlarmPlayer.setUiActivity(getActivity());
         long triggerAtMs = readTriggerAtMs(call);
         String sound = call.getString("sound", "native");
         boolean vibrate = call.getBoolean("vibrate", true);
@@ -325,18 +341,15 @@ public class FocusAlarmPlugin extends Plugin {
             call.reject("Falta el contenido de audio.");
             return;
         }
-
         try {
             int commaIdx = raw.indexOf(',');
             String cleanBase64 = commaIdx >= 0 ? raw.substring(commaIdx + 1) : raw;
             byte[] data = Base64.decode(cleanBase64, Base64.DEFAULT);
-
             File target = new File(getContext().getFilesDir(), FocusAlarmPlayer.CUSTOM_AUDIO_FILENAME);
             try (FileOutputStream fos = new FileOutputStream(target, false)) {
                 fos.write(data);
                 fos.flush();
             }
-
             JSObject res = new JSObject();
             res.put("saved", true);
             res.put("size", data.length);

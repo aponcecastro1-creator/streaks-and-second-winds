@@ -71,6 +71,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
       icon: values.icon,
       consequences: values.consequences?.trim().slice(0, 1000) || null,
     };
+
     if (!clean.name || !clean.identity_label || !clean.counterpart_label) {
       toast.error("Completa el hábito, la mejor versión y la peor versión.");
       return;
@@ -83,6 +84,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
       toast.error(`La mejor versión debe estar entre ${MIN_GOAL_DAYS} y ${MAX_GOAL_DAYS} días.`);
       return;
     }
+
     try {
       if (isEdit && habit) {
         await update.mutateAsync({ id: habit.id, values: clean });
@@ -101,18 +103,18 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-h-[92vh] overflow-x-hidden overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-xl overflow-x-hidden overflow-y-auto rounded-2xl">
+        <DialogHeader className="min-w-0 pr-6 text-left">
           <DialogTitle className="font-display text-2xl">
             {isEdit ? "Editar hábito" : "Nuevo hábito"}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-left">
             Define en quién te quieres convertir y en quién te convertirás si lo abandonas.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={onSubmit} className="space-y-5">
-          <div className="space-y-2">
+        <form onSubmit={onSubmit} className="min-w-0 space-y-5">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="name">Hábito</Label>
             <Input
               id="name"
@@ -120,12 +122,11 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
               value={values.name}
               onChange={(e) => set("name", e.target.value)}
               maxLength={80}
-              autoFocus
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <div className="min-w-0 space-y-2">
               <Label htmlFor="identity" className="text-progress">
                 Mejor versión: en quién te conviertes
               </Label>
@@ -137,7 +138,8 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
                 maxLength={80}
               />
             </div>
-            <div className="space-y-2">
+
+            <div className="min-w-0 space-y-2">
               <Label htmlFor="counterpart" className="text-regress">
                 Peor versión: si lo abandonas
               </Label>
@@ -151,7 +153,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="goal">Días para alcanzar la mejor versión (y la peor versión)</Label>
             <div className="flex flex-wrap items-center gap-2">
               {GOAL_PRESETS.map((g) => (
@@ -179,7 +181,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
                 className="w-24 font-mono"
               />
             </div>
-            <div className="rounded-xl border bg-surface p-4">
+            <div className="min-w-0 rounded-xl border bg-surface p-4">
               <TugTrack
                 value={0}
                 goal={Math.max(3, values.goal_days || 3)}
@@ -193,7 +195,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Label>Icono</Label>
             <div className="grid grid-cols-4 gap-2 min-[380px]:grid-cols-6">
               {Object.entries(HABIT_ICONS).map(([key, { icon: Icon, label }]) => (
@@ -216,7 +218,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="consequences">Consecuencias de abandonarlo (opcional)</Label>
             <Textarea
               id="consequences"
@@ -228,7 +230,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
             />
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="gap-2 pt-1">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
