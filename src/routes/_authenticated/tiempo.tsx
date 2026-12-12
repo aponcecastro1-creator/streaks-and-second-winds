@@ -545,17 +545,13 @@ export function TimeView() {
   );
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-10">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-muted-foreground">
-            <Timer className="h-3.5 w-3.5 text-midpoint" /> Tiempo de enfoque
-          </p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Suma minutos a tu balanza
-          </h1>
-        </div>
-        <p className="text-sm text-muted-foreground">
+    <main className="mx-auto max-w-5xl px-4 pb-24 pt-5 sm:px-6 sm:pt-7">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+          <Timer className="h-5 w-5 shrink-0 text-midpoint sm:h-6 sm:w-6" />
+          <span className="truncate">Tiempo de enfoque</span>
+        </h1>
+        <p className="text-xs text-muted-foreground sm:text-sm">
           {selectedHabit ? (
             <span className="inline-flex items-center gap-1.5 text-foreground">
               <HabitIcon name={selectedHabit.icon} className="h-4 w-4 text-progress" />
@@ -568,7 +564,7 @@ export function TimeView() {
       </div>
 
       {/* Timer Card */}
-      <section className="mt-6 rounded-3xl border bg-card p-5 shadow-card sm:p-8">
+      <section className="mt-4 rounded-3xl border bg-card p-5 shadow-card sm:p-8">
         {/* Mode Switcher */}
         <div className="mx-auto flex max-w-xs rounded-xl border bg-muted/60 p-1">
           <button

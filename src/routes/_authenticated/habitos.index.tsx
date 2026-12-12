@@ -99,102 +99,129 @@ export function HabitsView() {
     }
   };
 
-  const newHabitButton = (
-    <Button variant="hero" size="lg" className="w-full min-[420px]:w-auto">
-      <Plus /> Nuevo hábito
-    </Button>
-  );
-
   return (
-    <main className="mx-auto w-full max-w-5xl overflow-x-clip px-4 pb-24 pt-8 sm:px-6 sm:pt-10">
-      <div className="flex flex-col items-stretch gap-4 min-[420px]:flex-row min-[420px]:items-end min-[420px]:justify-between">
-        <div className="min-w-0">
-          <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Hoy</p>
-          <h1 className="mt-1 truncate text-3xl font-extrabold min-[380px]:text-4xl sm:text-5xl">Tus hábitos</h1>
-        </div>
+    <div className="relative flex min-h-full flex-col">
+      <main className="mx-auto w-full max-w-5xl flex-1 overflow-x-clip px-4 pb-24 pt-5 sm:px-6 sm:pt-7">
+        <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+          <Scale className="h-5 w-5 shrink-0 text-progress sm:h-6 sm:w-6" />
+          <span className="truncate">Tus hábitos</span>
+        </h1>
+
+        {habits.length > 0 && (
+          <div className="mt-4">
+            <div
+              className={cn(
+                "rounded-2xl border p-4",
+                summary.pending > 0 ? "border-midpoint/40 bg-midpoint/5" : "border-progress/40 bg-progress/5",
+              )}
+            >
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Clock className="h-4 w-4" /> Quedan {hoursLeft} h {minutesLeft} min
+              </div>
+              <p className="mt-1 text-sm">
+                {summary.pending > 0 ? (
+                  <>
+                    <span className="font-semibold text-midpoint">{summary.pending} sin marcar.</span> A medianoche
+                    retrocederán un día.
+                  </>
+                ) : (
+                  <span className="font-semibold text-progress">¡Todo marcado hoy! La balanza está a tu favor.</span>
+                )}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {habits.length === 0 ? (
+          <div className="mt-8 rounded-3xl border border-dashed bg-card/50 p-8 text-center sm:p-12">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-midpoint/10 text-midpoint">
+              <Scale className="h-7 w-7" />
+            </div>
+            <h2 className="mt-5 text-2xl font-bold">Crea tu primera balanza</h2>
+            <p className="mx-auto mt-2 max-w-md text-muted-foreground">
+              Por ejemplo: 64 días practicando guitarra para saber tocar un instrumento… o 64 días sin practicar para
+              convertirte en alguien sin talento musical.
+            </p>
+            <div className="mx-auto mt-8 max-w-lg rounded-2xl border bg-card p-5 text-left">
+              <TugTrack
+                value={0}
+                goal={64}
+                identityLabel="Saber tocar un instrumento"
+                counterpartLabel="Sin talento musical"
+                pending
+              />
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <div
+                role="group"
+                aria-label="Filtrar hábitos"
+                className="grid w-full grid-cols-3 gap-1 rounded-lg border bg-card p-1 sm:w-auto"
+              >
+                {filters.map((item) => (
+                  <Button
+                    key={item.key}
+                    type="button"
+                    variant={filter === item.key ? "secondary" : "ghost"}
+                    size="sm"
+                    className="min-w-0 gap-1 px-1.5 text-xs sm:px-3 sm:text-sm"
+                    aria-pressed={filter === item.key}
+                    onClick={() => setFilter(item.key)}
+                  >
+                    {item.label} <span className="font-mono text-muted-foreground">{item.count}</span>
+                  </Button>
+                ))}
+              </div>
+              <Button
+                type="button"
+                variant={compact ? "secondary" : "outline"}
+                size="sm"
+                onClick={toggleCompact}
+                aria-pressed={compact}
+                aria-label={compact ? "Cambiar a vista normal" : "Cambiar a vista compacta"}
+              >
+                {compact ? <LayoutGrid /> : <List />}
+                {compact ? "Vista normal" : "Vista compacta"}
+              </Button>
+            </div>
+
+            {visibleHabits.length > 0 ? (
+              <HabitList habits={visibleHabits} statesById={statesById} today={today} compact={compact} />
+            ) : (
+              <div className="py-12 text-center" role="status">
+                <p className="font-semibold">
+                  {filter === "established" ? "Aún no hay hábitos establecidos" : "Todos tus hábitos están establecidos"}
+                </p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {filter === "established"
+                    ? "Cada día marcado te acerca a tu Mejor versión."
+                    : "Sigue marcándolos para mantener tu Mejor versión."}
+                </p>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+
+      {/* Floating Bottom-Right Add Habit FAB */}
+      <div className="pointer-events-none sticky bottom-4 z-30 flex justify-end px-4 pb-2 sm:px-6">
         <HabitFormDialog
-          trigger={newHabitButton}
+          trigger={
+            <Button
+              type="button"
+              variant="hero"
+              size="icon"
+              aria-label="Nuevo hábito"
+              className="pointer-events-auto h-14 w-14 rounded-full shadow-lg"
+            >
+              <Plus className="h-6 w-6" />
+            </Button>
+          }
           onCreated={(id) => navigate({ to: "/habitos/$habitId", params: { habitId: id } })}
         />
       </div>
-
-      {habits.length > 0 && (
-        <div className="mt-6">
-          <div
-            className={cn(
-              "rounded-2xl border p-4",
-              summary.pending > 0 ? "border-midpoint/40 bg-midpoint/5" : "border-progress/40 bg-progress/5",
-            )}
-          >
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Clock className="h-4 w-4" /> Quedan {hoursLeft} h {minutesLeft} min
-            </div>
-            <p className="mt-1 text-sm">
-              {summary.pending > 0 ? (
-                <>
-                  <span className="font-semibold text-midpoint">{summary.pending} sin marcar.</span> A medianoche
-                  retrocederán un día.
-                </>
-              ) : (
-                <span className="font-semibold text-progress">¡Todo marcado hoy! La balanza está a tu favor.</span>
-              )}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {habits.length === 0 ? (
-        <div className="mt-10 rounded-3xl border border-dashed bg-card/50 p-8 text-center sm:p-12">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-midpoint/10 text-midpoint">
-            <Scale className="h-7 w-7" />
-          </div>
-          <h2 className="mt-5 text-2xl font-bold">Crea tu primera balanza</h2>
-          <p className="mx-auto mt-2 max-w-md text-muted-foreground">
-            Por ejemplo: 64 días practicando guitarra para saber tocar un instrumento… o 64 días sin practicar para
-            convertirte en alguien sin talento musical.
-          </p>
-          <div className="mx-auto mt-8 max-w-lg rounded-2xl border bg-card p-5 text-left">
-            <TugTrack value={0} goal={64} identityLabel="Saber tocar un instrumento" counterpartLabel="Sin talento musical" pending />
-          </div>
-          <div className="mt-8">
-            <HabitFormDialog
-              trigger={newHabitButton}
-              onCreated={(id) => navigate({ to: "/habitos/$habitId", params: { habitId: id } })}
-            />
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <div role="group" aria-label="Filtrar hábitos" className="grid w-full grid-cols-3 gap-1 rounded-lg border bg-card p-1 sm:w-auto">
-              {filters.map((item) => (
-                <Button key={item.key} type="button" variant={filter === item.key ? "secondary" : "ghost"} size="sm" className="min-w-0 gap-1 px-1.5 text-xs sm:px-3 sm:text-sm" aria-pressed={filter === item.key} onClick={() => setFilter(item.key)}>
-                  {item.label} <span className="font-mono text-muted-foreground">{item.count}</span>
-                </Button>
-              ))}
-            </div>
-            <Button
-              type="button"
-              variant={compact ? "secondary" : "outline"}
-              size="sm"
-              onClick={toggleCompact}
-              aria-pressed={compact}
-              aria-label={compact ? "Cambiar a vista normal" : "Cambiar a vista compacta"}
-            >
-              {compact ? <LayoutGrid /> : <List />}
-              {compact ? "Vista normal" : "Vista compacta"}
-            </Button>
-          </div>
-          {visibleHabits.length > 0 ? (
-            <HabitList habits={visibleHabits} statesById={statesById} today={today} compact={compact} />
-          ) : (
-            <div className="py-12 text-center" role="status">
-              <p className="font-semibold">{filter === "established" ? "Aún no hay hábitos establecidos" : "Todos tus hábitos están establecidos"}</p>
-              <p className="mt-2 text-sm text-muted-foreground">{filter === "established" ? "Cada día marcado te acerca a tu Mejor versión." : "Sigue marcándolos para mantener tu Mejor versión."}</p>
-            </div>
-          )}
-        </>
-      )}
-    </main>
+    </div>
   );
 }

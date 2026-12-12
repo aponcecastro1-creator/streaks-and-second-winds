@@ -117,7 +117,7 @@ export type Database = {
           goal_days?: number
           icon?: string
           id?: string
-          identity_label?: string
+          identity_label: string
           name?: string
           start_date?: string
           user_id?: string
@@ -195,16 +195,20 @@ export type Database = {
         Row: {
           completed_at: string | null
           created_at: string
+          custom_dates: string[]
           description: string | null
           due_date: string
           due_time: string | null
+          end_date: string | null
           id: string
           is_completed: boolean
           objective_id: string
+          quadrant: string
           reminder_enabled: boolean
           reminder_offset_minutes: number
           repeat_end_date: string | null
           repeat_rule: string
+          schedule_type: string
           title: string
           user_id: string
         }
@@ -212,32 +216,40 @@ export type Database = {
         Insert: {
           completed_at?: string | null
           created_at?: string
+          custom_dates?: string[]
           description?: string | null
           due_date: string
           due_time?: string | null
+          end_date?: string | null
           id?: string
           is_completed?: boolean
           objective_id: string
+          quadrant?: string
           reminder_enabled?: boolean
           reminder_offset_minutes?: number
           repeat_end_date?: string | null
           repeat_rule?: string
+          schedule_type?: string
           title: string
           user_id?: string
         }
         Update: {
           completed_at?: string | null
           created_at?: string
+          custom_dates?: string[]
           description?: string | null
           due_date?: string
           due_time?: string | null
+          end_date?: string | null
           id?: string
           is_completed?: boolean
           objective_id?: string
+          quadrant?: string
           reminder_enabled?: boolean
           reminder_offset_minutes?: number
           repeat_end_date?: string | null
           repeat_rule?: string
+          schedule_type?: string
           title?: string
           user_id?: string
         }

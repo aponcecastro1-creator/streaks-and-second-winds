@@ -24,7 +24,11 @@ export interface MissionOfflineInput {
   objective_id: string;
   title: string;
   description: string | null;
+  quadrant: string;
+  schedule_type: string;
   due_date: string;
+  end_date: string | null;
+  custom_dates: string[];
   due_time: string | null;
   repeat_rule: string;
   repeat_end_date: string | null;
@@ -203,6 +207,21 @@ function writeJson(key: string, value: unknown): void {
   }
 }
 
+function normalizeOfflineMission(m: MissionRow): MissionRow {
+  const fallbackType = m.repeat_rule && m.repeat_rule !== "none" ? "repeat" : "single";
+  const q =
+    m.quadrant === "q1" || m.quadrant === "q2" || m.quadrant === "q3" || m.quadrant === "q4"
+      ? m.quadrant
+      : "q1";
+  return {
+    ...m,
+    quadrant: q,
+    schedule_type: m.schedule_type || fallbackType,
+    end_date: m.end_date ?? null,
+    custom_dates: Array.isArray(m.custom_dates) ? m.custom_dates : [],
+  };
+}
+
 export function readOfflineHabits(userId: string): HabitWithChecks[] {
   return readJson<HabitWithChecks[]>(`${CACHE_PREFIX}${userId}`, []);
 }
@@ -228,11 +247,11 @@ export function saveOfflineObjectives(userId: string, rows: MissionObjectiveRow[
 }
 
 export function readOfflineMissions(userId: string): MissionRow[] {
-  return readJson<MissionRow[]>(`${MISSIONS_CACHE_PREFIX}${userId}`, []);
+  return readJson<MissionRow[]>(`${MISSIONS_CACHE_PREFIX}${userId}`, []).map(normalizeOfflineMission);
 }
 
 export function saveOfflineMissions(userId: string, rows: MissionRow[]): void {
-  writeJson(`${MISSIONS_CACHE_PREFIX}${userId}`, rows);
+  writeJson(`${MISSIONS_CACHE_PREFIX}${userId}`, rows.map(normalizeOfflineMission));
 }
 
 export function readOfflineMissionCompletions(userId: string): MissionCompletionRow[] {
@@ -278,10 +297,8 @@ export function createHabitOffline(
     created_at: createdAt,
     habit_checks: [],
   };
-
   const habits = [...readOfflineHabits(userId), habit];
   saveOfflineHabits(userId, habits);
-
   const queue = readOfflineQueue(userId);
   queue.push({
     id: uid(),
@@ -300,7 +317,6 @@ export function createHabitOffline(
 export function updateHabitOffline(userId: string, habitId: string, values: HabitFormValues): void {
   const habits = readOfflineHabits(userId).map((h) => (h.id === habitId ? { ...h, ...values } : h));
   saveOfflineHabits(userId, habits);
-
   const queue = readOfflineQueue(userId);
   const createIndex = queue.findIndex((op) => op.type === "createHabit" && op.localId === habitId);
   if (createIndex !== -1) {
@@ -318,15 +334,12 @@ export function updateHabitOffline(userId: string, habitId: string, values: Habi
 export function deleteHabitOffline(userId: string, habitId: string): void {
   const habits = readOfflineHabits(userId).filter((h) => h.id !== habitId);
   saveOfflineHabits(userId, habits);
-
   const sessions = readOfflineFocusSessions(userId).map((s) =>
     s.habit_id === habitId ? { ...s, habit_id: null } : s,
   );
   saveOfflineFocusSessions(userId, sessions);
-
   let queue = readOfflineQueue(userId);
   const wasCreatedOffline = queue.some((op) => op.type === "createHabit" && op.localId === habitId);
-
   queue = queue
     .filter((op) => {
       if (op.type === "createHabit") return op.localId !== habitId;
@@ -341,7 +354,6 @@ export function deleteHabitOffline(userId: string, habitId: string): void {
       }
       return op;
     });
-
   if (!wasCreatedOffline) {
     queue.push({ id: uid(), type: "deleteHabit", habitId });
   }
@@ -364,7 +376,6 @@ export function toggleCheckOffline(
     };
   });
   saveOfflineHabits(userId, habits);
-
   const queue = readOfflineQueue(userId).filter(
     (op) => !(op.type === "toggleCheck" && op.habitId === habitId && op.date === date),
   );
@@ -394,10 +405,8 @@ export function createFocusSessionOffline(
     label: input.label,
     completed_at: completedAt,
   };
-
   const sessions = [session, ...readOfflineFocusSessions(userId)];
   saveOfflineFocusSessions(userId, sessions);
-
   const queue = readOfflineQueue(userId);
   queue.push({
     id: uid(),
@@ -418,7 +427,6 @@ export function createFocusSessionOffline(
 export function deleteFocusSessionOffline(userId: string, sessionId: string): void {
   const sessions = readOfflineFocusSessions(userId).filter((s) => s.id !== sessionId);
   saveOfflineFocusSessions(userId, sessions);
-
   let queue = readOfflineQueue(userId);
   const wasCreatedOffline = queue.some(
     (op) => op.type === "createFocusSession" && op.localId === sessionId,
@@ -428,7 +436,6 @@ export function deleteFocusSessionOffline(userId: string, sessionId: string): vo
     if (op.type === "deleteFocusSession") return op.sessionId !== sessionId;
     return true;
   });
-
   if (!wasCreatedOffline) {
     queue.push({ id: uid(), type: "deleteFocusSession", sessionId });
   }
@@ -453,7 +460,6 @@ export function createObjectiveOffline(
     created_at: createdAt,
   };
   saveOfflineObjectives(userId, [...readOfflineObjectives(userId), row]);
-
   const queue = readOfflineQueue(userId);
   queue.push({
     id: uid(),
@@ -477,7 +483,6 @@ export function updateObjectiveOffline(
     o.id === objectiveId ? { ...o, ...values } : o,
   );
   saveOfflineObjectives(userId, next);
-
   const queue = readOfflineQueue(userId);
   const createIndex = queue.findIndex(
     (op) => op.type === "createObjective" && op.localId === objectiveId,
@@ -495,14 +500,14 @@ export function updateObjectiveOffline(
 }
 
 export function deleteObjectiveOffline(userId: string, objectiveId: string): void {
+  saveOfflineObjectives(
+    userId,
+    readOfflineObjectives(userId).filter((o) => o.id !== objectiveId),
+  );
   const removedMissionIds = new Set(
     readOfflineMissions(userId)
       .filter((m) => m.objective_id === objectiveId)
       .map((m) => m.id),
-  );
-  saveOfflineObjectives(
-    userId,
-    readOfflineObjectives(userId).filter((o) => o.id !== objectiveId),
   );
   saveOfflineMissions(
     userId,
@@ -512,7 +517,6 @@ export function deleteObjectiveOffline(userId: string, objectiveId: string): voi
     userId,
     readOfflineMissionCompletions(userId).filter((c) => !removedMissionIds.has(c.mission_id)),
   );
-
   let queue = readOfflineQueue(userId);
   const wasCreatedOffline = queue.some(
     (op) => op.type === "createObjective" && op.localId === objectiveId,
@@ -522,9 +526,7 @@ export function deleteObjectiveOffline(userId: string, objectiveId: string): voi
     if (op.type === "updateObjective" || op.type === "deleteObjective") {
       return op.objectiveId !== objectiveId;
     }
-    if (op.type === "createMission") {
-      return op.values.objective_id !== objectiveId;
-    }
+    if (op.type === "createMission" && op.values.objective_id === objectiveId) return false;
     if (
       (op.type === "updateMission" ||
         op.type === "deleteMission" ||
@@ -536,7 +538,6 @@ export function deleteObjectiveOffline(userId: string, objectiveId: string): voi
     }
     return true;
   });
-
   if (!wasCreatedOffline) {
     queue.push({ id: uid(), type: "deleteObjective", objectiveId });
   }
@@ -553,7 +554,11 @@ export function createMissionOffline(userId: string, values: MissionOfflineInput
     objective_id: values.objective_id,
     title: values.title,
     description: values.description,
+    quadrant: values.quadrant,
+    schedule_type: values.schedule_type,
     due_date: values.due_date,
+    end_date: values.end_date,
+    custom_dates: values.custom_dates,
     due_time: values.due_time,
     repeat_rule: values.repeat_rule,
     repeat_end_date: values.repeat_end_date,
@@ -564,7 +569,6 @@ export function createMissionOffline(userId: string, values: MissionOfflineInput
     created_at: createdAt,
   };
   saveOfflineMissions(userId, [...readOfflineMissions(userId), row]);
-
   const queue = readOfflineQueue(userId);
   queue.push({
     id: uid(),
@@ -584,13 +588,14 @@ export function updateMissionOffline(
   missionId: string,
   values: MissionOfflineInput,
 ): void {
-  const next = readOfflineMissions(userId).map((m) =>
-    m.id === missionId ? { ...m, ...values } : m,
+  saveOfflineMissions(
+    userId,
+    readOfflineMissions(userId).map((m) => (m.id === missionId ? { ...m, ...values } : m)),
   );
-  saveOfflineMissions(userId, next);
-
   const queue = readOfflineQueue(userId);
-  const createIndex = queue.findIndex((op) => op.type === "createMission" && op.localId === missionId);
+  const createIndex = queue.findIndex(
+    (op) => op.type === "createMission" && op.localId === missionId,
+  );
   if (createIndex !== -1) {
     const existing = queue[createIndex];
     if (existing?.type === "createMission") {
@@ -612,7 +617,6 @@ export function deleteMissionOffline(userId: string, missionId: string): void {
     userId,
     readOfflineMissionCompletions(userId).filter((c) => c.mission_id !== missionId),
   );
-
   let queue = readOfflineQueue(userId);
   const wasCreatedOffline = queue.some(
     (op) => op.type === "createMission" && op.localId === missionId,
@@ -629,7 +633,6 @@ export function deleteMissionOffline(userId: string, missionId: string): void {
     }
     return true;
   });
-
   if (!wasCreatedOffline) {
     queue.push({ id: uid(), type: "deleteMission", missionId });
   }
@@ -643,11 +646,12 @@ export function toggleMissionSingleOffline(
   nextCompleted: boolean,
   completedAt: string | null,
 ): void {
-  const next = readOfflineMissions(userId).map((m) =>
-    m.id === missionId ? { ...m, is_completed: nextCompleted, completed_at: completedAt } : m,
+  saveOfflineMissions(
+    userId,
+    readOfflineMissions(userId).map((m) =>
+      m.id === missionId ? { ...m, is_completed: nextCompleted, completed_at: completedAt } : m,
+    ),
   );
-  saveOfflineMissions(userId, next);
-
   const queue = readOfflineQueue(userId).filter(
     (op) => !(op.type === "toggleMissionSingle" && op.missionId === missionId),
   );
@@ -662,11 +666,11 @@ export function toggleMissionOccurrenceOffline(
   occurrenceDate: string,
   nextCompleted: boolean,
 ): void {
-  const current = readOfflineMissionCompletions(userId).filter(
+  const existing = readOfflineMissionCompletions(userId).filter(
     (c) => !(c.mission_id === missionId && c.occurrence_date === occurrenceDate),
   );
   if (nextCompleted) {
-    current.push({
+    existing.push({
       id: uid(),
       user_id: userId,
       mission_id: missionId,
@@ -674,8 +678,7 @@ export function toggleMissionOccurrenceOffline(
       completed_at: new Date().toISOString(),
     });
   }
-  saveOfflineMissionCompletions(userId, current);
-
+  saveOfflineMissionCompletions(userId, existing);
   const queue = readOfflineQueue(userId).filter(
     (op) =>
       !(
@@ -698,12 +701,10 @@ export function toggleMissionOccurrenceOffline(
 function replaceHabitIdInQueueAndCache(userId: string, oldId: string, newId: string): void {
   const habits = readOfflineHabits(userId).map((h) => (h.id === oldId ? { ...h, id: newId } : h));
   saveOfflineHabits(userId, habits);
-
   const sessions = readOfflineFocusSessions(userId).map((s) =>
     s.habit_id === oldId ? { ...s, habit_id: newId } : s,
   );
   saveOfflineFocusSessions(userId, sessions);
-
   const queue = readOfflineQueue(userId).map((op) => {
     if (op.type === "updateHabit" || op.type === "deleteHabit" || op.type === "toggleCheck") {
       return op.habitId === oldId ? { ...op, habitId: newId } : op;
@@ -721,7 +722,6 @@ function replaceFocusSessionIdInQueueAndCache(userId: string, oldId: string, new
     s.id === oldId ? { ...s, id: newId } : s,
   );
   saveOfflineFocusSessions(userId, sessions);
-
   const queue = readOfflineQueue(userId).map((op) => {
     if (op.type === "deleteFocusSession" && op.sessionId === oldId) {
       return { ...op, sessionId: newId };
@@ -742,7 +742,6 @@ function replaceObjectiveIdInQueueAndCache(userId: string, oldId: string, newId:
       m.objective_id === oldId ? { ...m, objective_id: newId } : m,
     ),
   );
-
   const queue = readOfflineQueue(userId).map((op) => {
     if (op.type === "updateObjective" || op.type === "deleteObjective") {
       return op.objectiveId === oldId ? { ...op, objectiveId: newId } : op;
@@ -769,7 +768,6 @@ function replaceMissionIdInQueueAndCache(userId: string, oldId: string, newId: s
       c.mission_id === oldId ? { ...c, mission_id: newId } : c,
     ),
   );
-
   const queue = readOfflineQueue(userId).map((op) => {
     if (
       op.type === "updateMission" ||
@@ -787,18 +785,14 @@ function replaceMissionIdInQueueAndCache(userId: string, oldId: string, newId: s
 export async function syncOfflineQueue(queryClient?: QueryClient): Promise<number> {
   if (typeof navigator !== "undefined" && !navigator.onLine) return 0;
   if (activeSync) return activeSync;
-
   activeSync = (async () => {
     const userId = await getCurrentUserId();
     if (!userId) return 0;
-
     let syncedCount = 0;
-
     while (true) {
       const queue = readOfflineQueue(userId);
       const op = queue[0];
       if (!op) break;
-
       try {
         if (op.type === "createHabit") {
           const { data, error } = await supabase
@@ -915,7 +909,6 @@ export async function syncOfflineQueue(queryClient?: QueryClient): Promise<numbe
             if (error) throw error;
           }
         }
-
         const remaining = readOfflineQueue(userId).filter((item) => item.id !== op.id);
         saveOfflineQueue(userId, remaining);
         syncedCount += 1;
@@ -928,7 +921,6 @@ export async function syncOfflineQueue(queryClient?: QueryClient): Promise<numbe
         saveOfflineQueue(userId, remaining);
       }
     }
-
     if (syncedCount > 0) {
       if (queryClient) {
         await Promise.all([
@@ -945,32 +937,26 @@ export async function syncOfflineQueue(queryClient?: QueryClient): Promise<numbe
           : `${syncedCount} cambios sincronizados con la nube`,
       );
     }
-
     return syncedCount;
   })().finally(() => {
     activeSync = null;
   });
-
   return activeSync;
 }
 
 export function registerOfflineSyncListener(queryClient: QueryClient): () => void {
   if (typeof window === "undefined") return () => {};
-
   const triggerSync = () => {
     void syncOfflineQueue(queryClient);
   };
-
   window.addEventListener("online", triggerSync);
   triggerSync();
-
   let active = true;
   const appListenerPromise = Capacitor.isNativePlatform()
     ? App.addListener("appStateChange", ({ isActive }) => {
         if (active && isActive) triggerSync();
       })
     : null;
-
   return () => {
     active = false;
     window.removeEventListener("online", triggerSync);

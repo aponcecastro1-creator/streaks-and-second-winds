@@ -6,17 +6,13 @@ import type {
 } from "./offline-sync";
 
 export type EisenhowerQuadrant = "q1" | "q2" | "q3" | "q4";
+export type ScheduleType = "single" | "range" | "custom" | "repeat";
 export type RepeatRule = "none" | "daily" | "weekdays" | "weekly" | "monthly";
 export type CalendarViewMode = "month" | "week" | "three_days";
 
-export const EISENHOWER_ORDER: readonly EisenhowerQuadrant[] = ["q1", "q2", "q3", "q4"];
+export const SPONTANEOUS_MISSION_TITLE = "Espontáneas";
 
-export const EISENHOWER_RANK: Record<EisenhowerQuadrant, number> = {
-  q1: 1,
-  q2: 2,
-  q3: 3,
-  q4: 4,
-};
+export const EISENHOWER_ORDER: readonly EisenhowerQuadrant[] = ["q1", "q2", "q3", "q4"];
 
 export const EISENHOWER_META: Record<
   EisenhowerQuadrant,
@@ -32,9 +28,9 @@ export const EISENHOWER_META: Record<
 > = {
   q1: {
     code: "Q1",
-    label: "Urgente e Importante",
-    shortLabel: "Q1 · Urgente e Imp.",
-    actionHint: "Prioridad máxima · Hazlo primero",
+    label: "Urgente e importante",
+    shortLabel: "Q1 · Urgente e imp.",
+    actionHint: "Hazlo primero",
     badgeClass: "border-regress/50 bg-regress/15 text-regress",
     dotClass: "bg-regress",
     borderClass: "border-regress/40",
@@ -43,7 +39,7 @@ export const EISENHOWER_META: Record<
     code: "Q2",
     label: "Importante (No urgente)",
     shortLabel: "Q2 · Importante",
-    actionHint: "Planifica · Alto impacto",
+    actionHint: "Planifica y construye impacto",
     badgeClass: "border-progress/50 bg-progress/15 text-progress",
     dotClass: "bg-progress",
     borderClass: "border-progress/40",
@@ -66,6 +62,13 @@ export const EISENHOWER_META: Record<
     dotClass: "bg-muted-foreground",
     borderClass: "border-border/70",
   },
+};
+
+export const EISENHOWER_RANK: Record<EisenhowerQuadrant, number> = {
+  q1: 0,
+  q2: 1,
+  q3: 2,
+  q4: 3,
 };
 
 export const REPEAT_LABELS: Record<RepeatRule, string> = {
@@ -111,14 +114,55 @@ export function normalizeRepeatRule(value: string): RepeatRule {
   return "none";
 }
 
+export function normalizeCustomDates(raw: unknown): ISODate[] {
+  if (!Array.isArray(raw)) return [];
+  const valid = raw.filter(
+    (item): item is ISODate => typeof item === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item),
+  );
+  return Array.from(new Set(valid)).sort();
+}
+
+export function normalizeScheduleType(
+  mission: Pick<MissionRow, "schedule_type" | "repeat_rule" | "end_date" | "custom_dates">,
+): ScheduleType {
+  if (
+    mission.schedule_type === "single" ||
+    mission.schedule_type === "range" ||
+    mission.schedule_type === "custom" ||
+    mission.schedule_type === "repeat"
+  ) {
+    return mission.schedule_type;
+  }
+  if (normalizeRepeatRule(mission.repeat_rule) !== "none") return "repeat";
+  if (normalizeCustomDates(mission.custom_dates).length > 0) return "custom";
+  if (mission.end_date && mission.end_date > mission.due_date) return "range";
+  return "single";
+}
+
+export function isSpontaneousObjective(
+  obj: Pick<MissionObjectiveRow, "title" | "icon">,
+): boolean {
+  return obj.icon === "sparkles" || obj.title.trim().toLowerCase() === "espontáneas";
+}
+
 export interface MissionOccurrence {
   mission: MissionRow;
   objective: MissionObjectiveRow | null;
   date: ISODate;
   completed: boolean;
   isRepeating: boolean;
+  scheduleType: ScheduleType;
   quadrant: EisenhowerQuadrant;
   priorityRank: number;
+}
+
+export interface MissionProgress {
+  scheduleType: ScheduleType;
+  plannedDates: ISODate[] | null;
+  totalDays: number | null;
+  completedDays: number;
+  percent: number;
+  isFullyCompleted: boolean;
 }
 
 export interface ScheduledMissionReminder {
@@ -138,73 +182,195 @@ export function sortObjectivesByImportance(
   objectives: MissionObjectiveRow[],
 ): MissionObjectiveRow[] {
   return [...objectives].sort((a, b) => {
-    const rankDiff =
-      EISENHOWER_RANK[normalizeQuadrant(a.quadrant)] -
-      EISENHOWER_RANK[normalizeQuadrant(b.quadrant)];
-    if (rankDiff !== 0) return rankDiff;
+    const aSpont = isSpontaneousObjective(a);
+    const bSpont = isSpontaneousObjective(b);
+    if (aSpont !== bSpont) return aSpont ? -1 : 1;
     return a.created_at.localeCompare(b.created_at);
   });
 }
 
-export function missionOccursOnDate(mission: MissionRow, targetDate: ISODate): boolean {
+function matchesRepeatRuleOnDate(mission: MissionRow, targetDate: ISODate): boolean {
   if (targetDate < mission.due_date) return false;
   if (mission.repeat_end_date && targetDate > mission.repeat_end_date) return false;
-
   const rule = normalizeRepeatRule(mission.repeat_rule);
-  if (rule === "none") {
-    return targetDate === mission.due_date;
-  }
-  if (rule === "daily") {
-    return true;
-  }
+  if (rule === "none") return targetDate === mission.due_date;
+  if (rule === "daily") return true;
 
-  const targetObj = new Date(parseISODate(targetDate));
-  const startObj = new Date(parseISODate(mission.due_date));
+  const targetMs = parseISODate(targetDate);
+  const startMs = parseISODate(mission.due_date);
 
   if (rule === "weekdays") {
-    const day = targetObj.getUTCDay();
+    const day = new Date(targetMs).getUTCDay();
     return day >= 1 && day <= 5;
   }
   if (rule === "weekly") {
-    return targetObj.getUTCDay() === startObj.getUTCDay();
+    return new Date(targetMs).getUTCDay() === new Date(startMs).getUTCDay();
   }
   if (rule === "monthly") {
-    const targetDay = targetObj.getUTCDate();
-    const startDay = startObj.getUTCDate();
+    const startDay = Number(mission.due_date.slice(8, 10));
+    const targetDay = Number(targetDate.slice(8, 10));
     if (targetDay === startDay) return true;
-    const daysInTargetMonth = new Date(
-      Date.UTC(targetObj.getUTCFullYear(), targetObj.getUTCMonth() + 1, 0),
-    ).getUTCDate();
-    return startDay > daysInTargetMonth && targetDay === daysInTargetMonth;
+    const [ty = 2026, tm = 1] = targetDate.split("-").map(Number);
+    const lastDayOfTargetMonth = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
+    return startDay > lastDayOfTargetMonth && targetDay === lastDayOfTargetMonth;
   }
   return false;
 }
 
+export function missionOccursOnDate(mission: MissionRow, targetDate: ISODate): boolean {
+  const scheduleType = normalizeScheduleType(mission);
+
+  if (scheduleType === "single") {
+    return targetDate === mission.due_date;
+  }
+
+  if (scheduleType === "range") {
+    const end =
+      mission.end_date && mission.end_date >= mission.due_date
+        ? mission.end_date
+        : mission.due_date;
+    return targetDate >= mission.due_date && targetDate <= end;
+  }
+
+  if (scheduleType === "custom") {
+    const dates = normalizeCustomDates(mission.custom_dates);
+    if (dates.length === 0) return targetDate === mission.due_date;
+    return dates.includes(targetDate);
+  }
+
+  return matchesRepeatRuleOnDate(mission, targetDate);
+}
+
+export function getMissionPlannedDates(mission: MissionRow): ISODate[] | null {
+  const scheduleType = normalizeScheduleType(mission);
+
+  if (scheduleType === "single") {
+    return [mission.due_date];
+  }
+
+  if (scheduleType === "range") {
+    const end =
+      mission.end_date && mission.end_date >= mission.due_date
+        ? mission.end_date
+        : mission.due_date;
+    const dates: ISODate[] = [];
+    let cursor = mission.due_date;
+    while (cursor <= end && dates.length < 366) {
+      dates.push(cursor);
+      cursor = addDays(cursor, 1);
+    }
+    return dates;
+  }
+
+  if (scheduleType === "custom") {
+    const dates = normalizeCustomDates(mission.custom_dates);
+    return dates.length > 0 ? dates : [mission.due_date];
+  }
+
+  if (!mission.repeat_end_date || mission.repeat_end_date < mission.due_date) {
+    return null;
+  }
+
+  const dates: ISODate[] = [];
+  let cursor = mission.due_date;
+  let guard = 0;
+  while (cursor <= mission.repeat_end_date && guard < 366 && dates.length < 366) {
+    if (matchesRepeatRuleOnDate(mission, cursor)) {
+      dates.push(cursor);
+    }
+    cursor = addDays(cursor, 1);
+    guard += 1;
+  }
+  return dates;
+}
+
 export function isMissionCompletedOnDate(
   mission: MissionRow,
-  date: ISODate,
+  targetDate: ISODate,
   completedKeys: Set<string>,
 ): boolean {
-  if (normalizeRepeatRule(mission.repeat_rule) === "none") {
+  const scheduleType = normalizeScheduleType(mission);
+  if (scheduleType === "single") {
     return mission.is_completed;
   }
-  return completedKeys.has(completionKey(mission.id, date));
+  return completedKeys.has(completionKey(mission.id, targetDate));
+}
+
+export function getMissionProgress(
+  mission: MissionRow,
+  completedKeys: Set<string>,
+): MissionProgress {
+  const scheduleType = normalizeScheduleType(mission);
+  const plannedDates = getMissionPlannedDates(mission);
+
+  if (scheduleType === "single") {
+    const done = mission.is_completed;
+    return {
+      scheduleType,
+      plannedDates: [mission.due_date],
+      totalDays: 1,
+      completedDays: done ? 1 : 0,
+      percent: done ? 100 : 0,
+      isFullyCompleted: done,
+    };
+  }
+
+  if (plannedDates) {
+    const totalDays = plannedDates.length;
+    const completedDays = plannedDates.filter((d) =>
+      completedKeys.has(completionKey(mission.id, d)),
+    ).length;
+    const percent = totalDays > 0 ? Math.round((completedDays / totalDays) * 100) : 0;
+    return {
+      scheduleType,
+      plannedDates,
+      totalDays,
+      completedDays,
+      percent,
+      isFullyCompleted: totalDays > 0 && completedDays >= totalDays,
+    };
+  }
+
+  let completedDays = 0;
+  const prefix = `${mission.id}:`;
+  for (const key of completedKeys) {
+    if (key.startsWith(prefix)) completedDays += 1;
+  }
+  return {
+    scheduleType,
+    plannedDates: null,
+    totalDays: null,
+    completedDays,
+    percent: 0,
+    isFullyCompleted: false,
+  };
+}
+
+export function pickNextActionDateForMission(
+  mission: MissionRow,
+  today: ISODate,
+  completedKeys: Set<string>,
+): ISODate {
+  const scheduleType = normalizeScheduleType(mission);
+  if (scheduleType === "single" || scheduleType === "repeat") {
+    return today;
+  }
+  if (missionOccursOnDate(mission, today)) {
+    return today;
+  }
+  const planned = getMissionPlannedDates(mission) ?? [mission.due_date];
+  const firstPending = planned.find((d) => !completedKeys.has(completionKey(mission.id, d)));
+  return firstPending ?? planned[planned.length - 1] ?? mission.due_date;
 }
 
 export function sortOccurrencesByImportance(items: MissionOccurrence[]): MissionOccurrence[] {
   return [...items].sort((a, b) => {
-    if (a.completed !== b.completed) {
-      return a.completed ? 1 : -1;
-    }
-    if (a.priorityRank !== b.priorityRank) {
-      return a.priorityRank - b.priorityRank;
-    }
+    if (a.completed !== b.completed) return a.completed ? 1 : -1;
+    if (a.priorityRank !== b.priorityRank) return a.priorityRank - b.priorityRank;
     const timeA = a.mission.due_time ?? "99:99";
     const timeB = b.mission.due_time ?? "99:99";
-    if (timeA !== timeB) {
-      return timeA.localeCompare(timeB);
-    }
-    return a.mission.title.localeCompare(b.mission.title, "es");
+    if (timeA !== timeB) return timeA.localeCompare(timeB);
+    return a.mission.created_at.localeCompare(b.mission.created_at);
   });
 }
 
@@ -214,8 +380,8 @@ export function expandMissionsInRange(input: {
   completions: MissionCompletionRow[];
   startDate: ISODate;
   endDate: ISODate;
-  quadrantFilter?: EisenhowerQuadrant | "all";
-  objectiveFilter?: string | "all";
+  quadrantFilter: EisenhowerQuadrant | "all";
+  objectiveFilter: string | "all";
 }): Map<ISODate, MissionOccurrence[]> {
   const objectivesMap = new Map(input.objectives.map((o) => [o.id, o] as const));
   const completedKeys = new Set(
@@ -223,9 +389,6 @@ export function expandMissionsInRange(input: {
   );
 
   const byDate = new Map<ISODate, MissionOccurrence[]>();
-  const qFilter = input.quadrantFilter ?? "all";
-  const oFilter = input.objectiveFilter ?? "all";
-
   let cursor = input.startDate;
   while (cursor <= input.endDate) {
     byDate.set(cursor, []);
@@ -233,13 +396,19 @@ export function expandMissionsInRange(input: {
   }
 
   for (const mission of input.missions) {
-    if (oFilter !== "all" && mission.objective_id !== oFilter) continue;
     const objective = objectivesMap.get(mission.objective_id) ?? null;
-    const quadrant = objective ? normalizeQuadrant(objective.quadrant) : "q4";
-    if (qFilter !== "all" && quadrant !== qFilter) continue;
+    const quadrant = normalizeQuadrant(mission.quadrant);
+
+    if (input.objectiveFilter !== "all" && mission.objective_id !== input.objectiveFilter) {
+      continue;
+    }
+    if (input.quadrantFilter !== "all" && quadrant !== input.quadrantFilter) {
+      continue;
+    }
 
     const priorityRank = EISENHOWER_RANK[quadrant];
-    const isRepeating = normalizeRepeatRule(mission.repeat_rule) !== "none";
+    const scheduleType = normalizeScheduleType(mission);
+    const isRepeating = scheduleType === "repeat";
 
     cursor = input.startDate;
     while (cursor <= input.endDate) {
@@ -252,6 +421,7 @@ export function expandMissionsInRange(input: {
             date: cursor,
             completed: isMissionCompletedOnDate(mission, cursor, completedKeys),
             isRepeating,
+            scheduleType,
             quadrant,
             priorityRank,
           });
@@ -268,6 +438,16 @@ export function expandMissionsInRange(input: {
   return byDate;
 }
 
+export function parseTimeToMinutes(dueTime: string | null): number | null {
+  if (!dueTime) return null;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(dueTime.trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}
+
 export function getMonthGridDates(anchorDate: ISODate): {
   dates: ISODate[];
   monthStart: ISODate;
@@ -280,8 +460,7 @@ export function getMonthGridDates(anchorDate: ISODate): {
   const lastMs = Date.UTC(y, m, 0);
   const monthStart = formatISODate(firstMs);
   const monthEnd = formatISODate(lastMs);
-
-  const firstDayOfWeek = (new Date(firstMs).getUTCDay() + 6) % 7; // Monday = 0
+  const firstDayOfWeek = (new Date(firstMs).getUTCDay() + 6) % 7;
   const lastDayOfWeek = (new Date(lastMs).getUTCDay() + 6) % 7;
   const gridStart = addDays(monthStart, -firstDayOfWeek);
   const gridEnd = addDays(monthEnd, 6 - lastDayOfWeek);
@@ -322,13 +501,10 @@ export function computeReminderTriggerMs(
   dueTime: string | null,
   offsetMinutes: number,
 ): number | null {
-  if (!dueTime) return null;
-  const match = /^(\d{1,2}):(\d{2})$/.exec(dueTime.trim());
-  if (!match) return null;
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
-
+  const totalMinutes = parseTimeToMinutes(dueTime);
+  if (totalMinutes === null) return null;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
   const [y = 2026, m = 1, d = 1] = date.split("-").map(Number);
   const target = new Date(y, m - 1, d, hours, minutes, 0, 0);
   return target.getTime() - Math.max(0, offsetMinutes) * 60_000;
@@ -346,12 +522,13 @@ export function buildUpcomingReminders(
   const completedKeys = new Set(
     completions.map((c) => completionKey(c.mission_id, c.occurrence_date)),
   );
+
   const upcoming: ScheduledMissionReminder[] = [];
 
   for (const mission of missions) {
     if (!mission.reminder_enabled || !mission.due_time) continue;
     const obj = objectivesMap.get(mission.objective_id);
-    const quadrant = obj ? normalizeQuadrant(obj.quadrant) : "q4";
+    const quadrant = normalizeQuadrant(mission.quadrant);
     const qLabel = EISENHOWER_META[quadrant].code;
     const objLabel = obj ? `${qLabel} · ${obj.title}` : qLabel;
 
@@ -367,9 +544,7 @@ export function buildUpcomingReminders(
           );
           if (triggerAtMs !== null && triggerAtMs > nowMs + 1000) {
             const offsetNote =
-              mission.reminder_offset_minutes > 0
-                ? ` (${mission.due_time})`
-                : "";
+              mission.reminder_offset_minutes > 0 ? ` (${mission.due_time})` : "";
             upcoming.push({
               id: `${mission.id}:${cursor}`,
               missionId: mission.id,

@@ -1,7 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { playCompletionSound } from "./completion-sound";
+import {
+  isSpontaneousObjective,
+  normalizeQuadrant,
+  normalizeScheduleType,
+  SPONTANEOUS_MISSION_TITLE,
+} from "./mission-engine";
 import { syncNativeMissionReminders } from "./mission-reminders";
 import {
   createMissionOffline,
@@ -37,6 +43,17 @@ export type {
 export type ObjectiveFormValues = ObjectiveOfflineInput;
 export type MissionFormValues = MissionOfflineInput;
 
+const ensuredSpontaneousUsers = new Set<string>();
+const ensuringSpontaneousPromises = new Map<string, Promise<void>>();
+
+const SPONTANEOUS_DEFAULT_PAYLOAD: ObjectiveFormValues = {
+  title: SPONTANEOUS_MISSION_TITLE,
+  description: "Tareas rápidas sin una misión específica.",
+  quadrant: "q2",
+  color: "#64748b",
+  icon: "sparkles",
+};
+
 export function syncRemindersFromCache(qc: QueryClient): void {
   const missions = qc.getQueryData<MissionRow[]>(["missions"]);
   const objectives = qc.getQueryData<MissionObjectiveRow[]>(["mission-objectives"]);
@@ -44,6 +61,100 @@ export function syncRemindersFromCache(qc: QueryClient): void {
   if (missions && objectives && completions) {
     void syncNativeMissionReminders(missions, objectives, completions);
   }
+}
+
+export function useEnsureSpontaneousObjective(objectives: MissionObjectiveRow[]): void {
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    if (objectives.some((o) => isSpontaneousObjective(o))) return;
+
+    let cancelled = false;
+    void (async () => {
+      const userId = await getCurrentUserId();
+      if (!userId || cancelled) return;
+      if (ensuredSpontaneousUsers.has(userId)) return;
+
+      const existingPromise = ensuringSpontaneousPromises.get(userId);
+      if (existingPromise) {
+        await existingPromise;
+        return;
+      }
+
+      const work = (async () => {
+        const cached = qc.getQueryData<MissionObjectiveRow[]>(["mission-objectives"]) ?? [];
+        if (cached.some((o) => isSpontaneousObjective(o))) {
+          ensuredSpontaneousUsers.add(userId);
+          return;
+        }
+
+        const createLocalFallback = () => {
+          const created = createObjectiveOffline(userId, SPONTANEOUS_DEFAULT_PAYLOAD);
+          qc.setQueryData<MissionObjectiveRow[]>(["mission-objectives"], (old) => {
+            const list = old ?? [];
+            return list.some((o) => isSpontaneousObjective(o)) ? list : [created, ...list];
+          });
+          ensuredSpontaneousUsers.add(userId);
+        };
+
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          createLocalFallback();
+          return;
+        }
+
+        try {
+          const { data: existing } = await supabase
+            .from("mission_objectives")
+            .select("*")
+            .ilike("title", SPONTANEOUS_MISSION_TITLE)
+            .limit(1);
+
+          if (existing && existing.length > 0) {
+            const row = existing[0] as MissionObjectiveRow;
+            qc.setQueryData<MissionObjectiveRow[]>(["mission-objectives"], (old) => {
+              const list = old ?? [];
+              return list.some((o) => o.id === row.id || isSpontaneousObjective(o))
+                ? list
+                : [row, ...list];
+            });
+            ensuredSpontaneousUsers.add(userId);
+            return;
+          }
+
+          const { data, error } = await supabase
+            .from("mission_objectives")
+            .insert(SPONTANEOUS_DEFAULT_PAYLOAD)
+            .select("*")
+            .single();
+
+          if (error) throw error;
+          const created = data as MissionObjectiveRow;
+          qc.setQueryData<MissionObjectiveRow[]>(["mission-objectives"], (old) => {
+            const list = old ?? [];
+            return list.some((o) => o.id === created.id || isSpontaneousObjective(o))
+              ? list
+              : [created, ...list];
+          });
+          const next = qc.getQueryData<MissionObjectiveRow[]>(["mission-objectives"]);
+          if (next) saveOfflineObjectives(userId, next);
+          ensuredSpontaneousUsers.add(userId);
+        } catch (error) {
+          if (isOfflineOrNetworkError(error)) {
+            createLocalFallback();
+          }
+        }
+      })().finally(() => {
+        ensuringSpontaneousPromises.delete(userId);
+      });
+
+      ensuringSpontaneousPromises.set(userId, work);
+      await work;
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [objectives, qc]);
 }
 
 export const objectivesQueryOptions = () =>
@@ -89,7 +200,13 @@ export const missionsQueryOptions = () =>
           .order("due_date", { ascending: true })
           .order("created_at", { ascending: true });
         if (error) throw error;
-        const rows = (data ?? []) as MissionRow[];
+        const rows = ((data ?? []) as MissionRow[]).map((m) => ({
+          ...m,
+          quadrant: normalizeQuadrant(m.quadrant),
+          schedule_type: normalizeScheduleType(m),
+          end_date: m.end_date ?? null,
+          custom_dates: Array.isArray(m.custom_dates) ? m.custom_dates : [],
+        }));
         if (userId) saveOfflineMissions(userId, rows);
         return rows;
       } catch (error) {
@@ -142,7 +259,6 @@ export function useCreateObjective() {
         ]);
         return created;
       };
-
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         return runOffline();
       }
@@ -191,7 +307,6 @@ export function useUpdateObjective() {
           old?.map((o) => (o.id === id ? { ...o, ...values } : o)),
         );
       };
-
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         runOffline();
         return;
@@ -229,10 +344,9 @@ export function useDeleteObjective() {
     mutationFn: async (id: string) => {
       const userId = await getCurrentUserId();
       const applyLocalRemoval = () => {
-        const removedMissions = new Set(
-          (qc.getQueryData<MissionRow[]>(["missions"]) ?? [])
-            .filter((m) => m.objective_id === id)
-            .map((m) => m.id),
+        const currentMissions = qc.getQueryData<MissionRow[]>(["missions"]) ?? [];
+        const removedIds = new Set(
+          currentMissions.filter((m) => m.objective_id === id).map((m) => m.id),
         );
         qc.setQueryData<MissionObjectiveRow[]>(["mission-objectives"], (old) =>
           old?.filter((o) => o.id !== id),
@@ -241,16 +355,14 @@ export function useDeleteObjective() {
           old?.filter((m) => m.objective_id !== id),
         );
         qc.setQueryData<MissionCompletionRow[]>(["mission-completions"], (old) =>
-          old?.filter((c) => !removedMissions.has(c.mission_id)),
+          old?.filter((c) => !removedIds.has(c.mission_id)),
         );
       };
-
       const runOffline = () => {
         if (!userId) throw new Error("Sin sesión local");
         deleteObjectiveOffline(userId, id);
         applyLocalRemoval();
       };
-
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         runOffline();
         return;
@@ -297,7 +409,6 @@ export function useCreateMission() {
         qc.setQueryData<MissionRow[]>(["missions"], (old) => [...(old ?? []), created]);
         return created;
       };
-
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         return runOffline();
       }
@@ -346,7 +457,6 @@ export function useUpdateMission() {
           old?.map((m) => (m.id === id ? { ...m, ...values } : m)),
         );
       };
-
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         runOffline();
         return;
@@ -389,13 +499,11 @@ export function useDeleteMission() {
           old?.filter((c) => c.mission_id !== id),
         );
       };
-
       const runOffline = () => {
         if (!userId) throw new Error("Sin sesión local");
         deleteMissionOffline(userId, id);
         applyLocalRemoval();
       };
-
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         runOffline();
         return;
@@ -443,14 +551,15 @@ export function useToggleMissionCompletion() {
   }) => {
     setIsPending(true);
     const nextCompleted = !currentlyCompleted;
-    const isRepeating = mission.repeat_rule !== "none";
+    const scheduleType = normalizeScheduleType(mission);
+    const isSingle = scheduleType === "single";
     const userId = await getCurrentUserId();
 
     if (nextCompleted) {
       playCompletionSound();
     }
 
-    if (!isRepeating) {
+    if (isSingle) {
       await qc.cancelQueries({ queryKey: ["missions"] });
       const prev = qc.getQueryData<MissionRow[]>(["missions"]);
       const completedAt = nextCompleted ? new Date().toISOString() : null;
@@ -492,7 +601,6 @@ export function useToggleMissionCompletion() {
       return;
     }
 
-    // Misión repetitiva: guarda cumplimiento específico para esa fecha
     await qc.cancelQueries({ queryKey: ["mission-completions"] });
     const prevComp = qc.getQueryData<MissionCompletionRow[]>(["mission-completions"]);
     const filtered = (prevComp ?? []).filter(
