@@ -35,7 +35,7 @@ const TIER_STYLE: Record<Tier, string> = {
   bronze: "medal-bronze medal-chip",
   silver: "medal-silver medal-chip",
   gold: "medal-gold medal-chip",
-  onyx: "medal-onyx medal-chip",
+  onyx: "medal-onyx medal-chip text-white hover:text-white",
 };
 
 type Filter = "all" | "habits" | "focus" | "progress" | "unlocked" | "epic";
@@ -134,15 +134,30 @@ export function BadgesView() {
 
 function BadgeCard({ badge }: { badge: Badge }) {
   const [selected, setSelected] = useState<Tier>();
+  const [gleam, setGleam] = useState(0);
   const view = inspectBadge(badge, selected);
   const { tier, unlocked, remaining, target, lore } = view;
+  const isOnyxUnlocked = unlocked && tier === "onyx";
 
   return (
-    <article className="badge-card rounded-lg border bg-card p-4" aria-label={badge.name}>
+    <article
+      className={cn(
+        "badge-card rounded-lg border bg-card p-4 transition-shadow",
+        isOnyxUnlocked && "border-emerald-400/55 shadow-[0_0_26px_-8px_rgba(52,211,153,0.38)]",
+      )}
+      aria-label={badge.name}
+    >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:gap-4">
-        <div className="badge-art relative">
+        <button
+          type="button"
+          onClick={() => {
+            if (unlocked) setGleam((g) => g + 1);
+          }}
+          aria-label={`Ver brillo de ${badge.name}`}
+          className="badge-art relative cursor-pointer touch-manipulation rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
+        >
           <BadgeMedallion
-            key={`${tier}-${unlocked}`}
+            key={`${tier}-${unlocked}-${gleam}`}
             symbol={badge.id}
             tier={tier}
             locked={!unlocked}
@@ -153,7 +168,8 @@ function BadgeCard({ badge }: { badge: Badge }) {
               ×{badge.count}
             </span>
           )}
-        </div>
+        </button>
+
         <div className="min-w-0">
           <h2 className="truncate font-semibold" title={badge.name}>
             {badge.name}
@@ -191,10 +207,13 @@ function BadgeCard({ badge }: { badge: Badge }) {
                   variant="ghost"
                   aria-pressed={tier === t}
                   aria-label={`${TIER_LABEL[t]} de ${badge.name}: ${earned ? "desbloqueada" : "bloqueada"}`}
-                  onClick={() => setSelected(t)}
+                  onClick={() => {
+                    setSelected(t);
+                    if (earned) setGleam((g) => g + 1);
+                  }}
                   title={`${TIER_LABEL[t]}: ${badge.thresholds[i]} ${badge.unit}`}
                   className={cn(
-                    "badge-rank h-auto min-h-12 min-w-0 flex-col gap-1 rounded border px-1 py-2 text-xs",
+                    "badge-rank h-auto min-h-12 min-w-0 flex-col gap-1 rounded border px-1 py-2 text-xs transition-transform active:scale-[0.97]",
                     earned ? TIER_STYLE[t] : "border-border bg-muted text-muted-foreground",
                   )}
                 >
