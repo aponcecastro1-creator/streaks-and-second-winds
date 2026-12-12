@@ -1,4 +1,4 @@
-const MENU_ORDER = ["/habitos", "/tiempo", "/insignias"] as const;
+const MENU_ORDER = ["/habitos", "/tiempo", "/calendario", "/misiones"] as const;
 
 /** Animate only the main menus; details and forms keep normal navigation. */
 export function menuTransition(from: string, to: string) {

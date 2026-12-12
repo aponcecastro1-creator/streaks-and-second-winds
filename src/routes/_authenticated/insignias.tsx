@@ -1,11 +1,11 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft, Check, LockKeyhole } from "lucide-react";
 import { useMemo, useState } from "react";
 import { BadgeMedallion } from "@/components/badges/BadgeMedallion";
-import { inspectBadge } from "@/lib/badge-inspector";
-import { LockKeyhole, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { inspectBadge } from "@/lib/badge-inspector";
 import { computeBadges, TIER_LABEL, TIERS, type Badge, type Tier } from "@/lib/badges-engine";
 import { habitsQueryOptions } from "@/lib/habits-api";
 import { useToday } from "@/lib/use-today";
@@ -72,8 +72,15 @@ export function BadgesView() {
   });
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-24 pt-8 sm:px-6">
-      <section className="overflow-hidden border-b border-primary/25 pb-6 text-foreground">
+    <main className="mx-auto max-w-5xl px-4 pb-24 pt-6 sm:px-6 sm:pt-8">
+      <Link
+        to="/habitos"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4 shrink-0" /> Volver a Mis hábitos
+      </Link>
+
+      <section className="mt-4 overflow-hidden border-b border-primary/25 pb-6 text-foreground">
         <p className="font-mono text-xs uppercase text-primary">// registro de servicio</p>
         <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Insignias</h1>
         <p className="mt-1 text-sm text-muted-foreground">

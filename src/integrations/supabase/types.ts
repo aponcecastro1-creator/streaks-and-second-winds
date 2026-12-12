@@ -7,8 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "14.18"
   }
@@ -114,7 +112,7 @@ export type Database = {
         }
         Update: {
           consequences?: string | null
-          counterpart_label?: string
+          counterpart_label: string
           created_at?: string
           goal_days?: number
           icon?: string
@@ -125,6 +123,133 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      mission_completions: {
+        Row: {
+          completed_at: string
+          id: string
+          mission_id: string
+          occurrence_date: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string
+          id?: string
+          mission_id: string
+          occurrence_date: string
+          user_id?: string
+        }
+        Update: {
+          completed_at?: string
+          id?: string
+          mission_id?: string
+          occurrence_date?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mission_completions_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "missions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mission_objectives: {
+        Row: {
+          color: string
+          created_at: string
+          description: string | null
+          icon: string
+          id: string
+          quadrant: string
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string
+          created_at?: string
+          description?: string | null
+          icon?: string
+          id?: string
+          quadrant?: string
+          title: string
+          user_id?: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          description?: string | null
+          icon?: string
+          id?: string
+          quadrant?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      missions: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          description: string | null
+          due_date: string
+          due_time: string | null
+          id: string
+          is_completed: boolean
+          objective_id: string
+          reminder_enabled: boolean
+          reminder_offset_minutes: number
+          repeat_end_date: string | null
+          repeat_rule: string
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          due_date: string
+          due_time?: string | null
+          id?: string
+          is_completed?: boolean
+          objective_id: string
+          reminder_enabled?: boolean
+          reminder_offset_minutes?: number
+          repeat_end_date?: string | null
+          repeat_rule?: string
+          title: string
+          user_id?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          due_date?: string
+          due_time?: string | null
+          id?: string
+          is_completed?: boolean
+          objective_id?: string
+          reminder_enabled?: boolean
+          reminder_offset_minutes?: number
+          repeat_end_date?: string | null
+          repeat_rule?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "missions_objective_id_fkey"
+            columns: ["objective_id"]
+            isOneToOne: false
+            referencedRelation: "mission_objectives"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

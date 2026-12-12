@@ -8,9 +8,35 @@ import type { HabitFormValues, HabitWithChecks } from "./habits-api";
 
 export type FocusMode = "timer" | "stopwatch";
 export type FocusSessionRow = Database["public"]["Tables"]["focus_sessions"]["Row"];
+export type MissionObjectiveRow = Database["public"]["Tables"]["mission_objectives"]["Row"];
+export type MissionRow = Database["public"]["Tables"]["missions"]["Row"];
+export type MissionCompletionRow = Database["public"]["Tables"]["mission_completions"]["Row"];
+
+export interface ObjectiveOfflineInput {
+  title: string;
+  description: string | null;
+  quadrant: string;
+  color: string;
+  icon: string;
+}
+
+export interface MissionOfflineInput {
+  objective_id: string;
+  title: string;
+  description: string | null;
+  due_date: string;
+  due_time: string | null;
+  repeat_rule: string;
+  repeat_end_date: string | null;
+  reminder_enabled: boolean;
+  reminder_offset_minutes: number;
+}
 
 const CACHE_PREFIX = "balance:offline:habits:";
 const FOCUS_CACHE_PREFIX = "balance:offline:focus:";
+const OBJECTIVES_CACHE_PREFIX = "balance:offline:objectives:";
+const MISSIONS_CACHE_PREFIX = "balance:offline:missions:";
+const MISSION_COMPLETIONS_CACHE_PREFIX = "balance:offline:mission-completions:";
 const QUEUE_PREFIX = "balance:offline:queue:";
 
 const VALID_MUTATION_TYPES = new Set<string>([
@@ -20,6 +46,14 @@ const VALID_MUTATION_TYPES = new Set<string>([
   "toggleCheck",
   "createFocusSession",
   "deleteFocusSession",
+  "createObjective",
+  "updateObjective",
+  "deleteObjective",
+  "createMission",
+  "updateMission",
+  "deleteMission",
+  "toggleMissionSingle",
+  "toggleMissionOccurrence",
 ]);
 
 export type OfflineMutation =
@@ -65,6 +99,58 @@ export type OfflineMutation =
       id: string;
       type: "deleteFocusSession";
       sessionId: string;
+    }
+  | {
+      id: string;
+      type: "createObjective";
+      localId: string;
+      values: ObjectiveOfflineInput;
+      created_at: string;
+      user_id: string;
+    }
+  | {
+      id: string;
+      type: "updateObjective";
+      objectiveId: string;
+      values: ObjectiveOfflineInput;
+    }
+  | {
+      id: string;
+      type: "deleteObjective";
+      objectiveId: string;
+    }
+  | {
+      id: string;
+      type: "createMission";
+      localId: string;
+      values: MissionOfflineInput;
+      created_at: string;
+      user_id: string;
+    }
+  | {
+      id: string;
+      type: "updateMission";
+      missionId: string;
+      values: MissionOfflineInput;
+    }
+  | {
+      id: string;
+      type: "deleteMission";
+      missionId: string;
+    }
+  | {
+      id: string;
+      type: "toggleMissionSingle";
+      missionId: string;
+      nextCompleted: boolean;
+      completedAt: string | null;
+    }
+  | {
+      id: string;
+      type: "toggleMissionOccurrence";
+      missionId: string;
+      occurrenceDate: string;
+      nextCompleted: boolean;
     };
 
 let activeSync: Promise<number> | null = null;
@@ -131,6 +217,30 @@ export function readOfflineFocusSessions(userId: string): FocusSessionRow[] {
 
 export function saveOfflineFocusSessions(userId: string, sessions: FocusSessionRow[]): void {
   writeJson(`${FOCUS_CACHE_PREFIX}${userId}`, sessions);
+}
+
+export function readOfflineObjectives(userId: string): MissionObjectiveRow[] {
+  return readJson<MissionObjectiveRow[]>(`${OBJECTIVES_CACHE_PREFIX}${userId}`, []);
+}
+
+export function saveOfflineObjectives(userId: string, rows: MissionObjectiveRow[]): void {
+  writeJson(`${OBJECTIVES_CACHE_PREFIX}${userId}`, rows);
+}
+
+export function readOfflineMissions(userId: string): MissionRow[] {
+  return readJson<MissionRow[]>(`${MISSIONS_CACHE_PREFIX}${userId}`, []);
+}
+
+export function saveOfflineMissions(userId: string, rows: MissionRow[]): void {
+  writeJson(`${MISSIONS_CACHE_PREFIX}${userId}`, rows);
+}
+
+export function readOfflineMissionCompletions(userId: string): MissionCompletionRow[] {
+  return readJson<MissionCompletionRow[]>(`${MISSION_COMPLETIONS_CACHE_PREFIX}${userId}`, []);
+}
+
+export function saveOfflineMissionCompletions(userId: string, rows: MissionCompletionRow[]): void {
+  writeJson(`${MISSION_COMPLETIONS_CACHE_PREFIX}${userId}`, rows);
 }
 
 export function readOfflineQueue(userId: string): OfflineMutation[] {
@@ -326,6 +436,265 @@ export function deleteFocusSessionOffline(userId: string, sessionId: string): vo
   notifyOfflineQueued();
 }
 
+export function createObjectiveOffline(
+  userId: string,
+  values: ObjectiveOfflineInput,
+): MissionObjectiveRow {
+  const localId = uid();
+  const createdAt = new Date().toISOString();
+  const row: MissionObjectiveRow = {
+    id: localId,
+    user_id: userId,
+    title: values.title,
+    description: values.description,
+    quadrant: values.quadrant,
+    color: values.color,
+    icon: values.icon,
+    created_at: createdAt,
+  };
+  saveOfflineObjectives(userId, [...readOfflineObjectives(userId), row]);
+
+  const queue = readOfflineQueue(userId);
+  queue.push({
+    id: uid(),
+    type: "createObjective",
+    localId,
+    values,
+    created_at: createdAt,
+    user_id: userId,
+  });
+  saveOfflineQueue(userId, queue);
+  notifyOfflineQueued();
+  return row;
+}
+
+export function updateObjectiveOffline(
+  userId: string,
+  objectiveId: string,
+  values: ObjectiveOfflineInput,
+): void {
+  const next = readOfflineObjectives(userId).map((o) =>
+    o.id === objectiveId ? { ...o, ...values } : o,
+  );
+  saveOfflineObjectives(userId, next);
+
+  const queue = readOfflineQueue(userId);
+  const createIndex = queue.findIndex(
+    (op) => op.type === "createObjective" && op.localId === objectiveId,
+  );
+  if (createIndex !== -1) {
+    const existing = queue[createIndex];
+    if (existing?.type === "createObjective") {
+      queue[createIndex] = { ...existing, values };
+    }
+  } else {
+    queue.push({ id: uid(), type: "updateObjective", objectiveId, values });
+  }
+  saveOfflineQueue(userId, queue);
+  notifyOfflineQueued();
+}
+
+export function deleteObjectiveOffline(userId: string, objectiveId: string): void {
+  const removedMissionIds = new Set(
+    readOfflineMissions(userId)
+      .filter((m) => m.objective_id === objectiveId)
+      .map((m) => m.id),
+  );
+  saveOfflineObjectives(
+    userId,
+    readOfflineObjectives(userId).filter((o) => o.id !== objectiveId),
+  );
+  saveOfflineMissions(
+    userId,
+    readOfflineMissions(userId).filter((m) => m.objective_id !== objectiveId),
+  );
+  saveOfflineMissionCompletions(
+    userId,
+    readOfflineMissionCompletions(userId).filter((c) => !removedMissionIds.has(c.mission_id)),
+  );
+
+  let queue = readOfflineQueue(userId);
+  const wasCreatedOffline = queue.some(
+    (op) => op.type === "createObjective" && op.localId === objectiveId,
+  );
+  queue = queue.filter((op) => {
+    if (op.type === "createObjective") return op.localId !== objectiveId;
+    if (op.type === "updateObjective" || op.type === "deleteObjective") {
+      return op.objectiveId !== objectiveId;
+    }
+    if (op.type === "createMission") {
+      return op.values.objective_id !== objectiveId;
+    }
+    if (
+      (op.type === "updateMission" ||
+        op.type === "deleteMission" ||
+        op.type === "toggleMissionSingle" ||
+        op.type === "toggleMissionOccurrence") &&
+      removedMissionIds.has(op.missionId)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  if (!wasCreatedOffline) {
+    queue.push({ id: uid(), type: "deleteObjective", objectiveId });
+  }
+  saveOfflineQueue(userId, queue);
+  notifyOfflineQueued();
+}
+
+export function createMissionOffline(userId: string, values: MissionOfflineInput): MissionRow {
+  const localId = uid();
+  const createdAt = new Date().toISOString();
+  const row: MissionRow = {
+    id: localId,
+    user_id: userId,
+    objective_id: values.objective_id,
+    title: values.title,
+    description: values.description,
+    due_date: values.due_date,
+    due_time: values.due_time,
+    repeat_rule: values.repeat_rule,
+    repeat_end_date: values.repeat_end_date,
+    reminder_enabled: values.reminder_enabled,
+    reminder_offset_minutes: values.reminder_offset_minutes,
+    is_completed: false,
+    completed_at: null,
+    created_at: createdAt,
+  };
+  saveOfflineMissions(userId, [...readOfflineMissions(userId), row]);
+
+  const queue = readOfflineQueue(userId);
+  queue.push({
+    id: uid(),
+    type: "createMission",
+    localId,
+    values,
+    created_at: createdAt,
+    user_id: userId,
+  });
+  saveOfflineQueue(userId, queue);
+  notifyOfflineQueued();
+  return row;
+}
+
+export function updateMissionOffline(
+  userId: string,
+  missionId: string,
+  values: MissionOfflineInput,
+): void {
+  const next = readOfflineMissions(userId).map((m) =>
+    m.id === missionId ? { ...m, ...values } : m,
+  );
+  saveOfflineMissions(userId, next);
+
+  const queue = readOfflineQueue(userId);
+  const createIndex = queue.findIndex((op) => op.type === "createMission" && op.localId === missionId);
+  if (createIndex !== -1) {
+    const existing = queue[createIndex];
+    if (existing?.type === "createMission") {
+      queue[createIndex] = { ...existing, values };
+    }
+  } else {
+    queue.push({ id: uid(), type: "updateMission", missionId, values });
+  }
+  saveOfflineQueue(userId, queue);
+  notifyOfflineQueued();
+}
+
+export function deleteMissionOffline(userId: string, missionId: string): void {
+  saveOfflineMissions(
+    userId,
+    readOfflineMissions(userId).filter((m) => m.id !== missionId),
+  );
+  saveOfflineMissionCompletions(
+    userId,
+    readOfflineMissionCompletions(userId).filter((c) => c.mission_id !== missionId),
+  );
+
+  let queue = readOfflineQueue(userId);
+  const wasCreatedOffline = queue.some(
+    (op) => op.type === "createMission" && op.localId === missionId,
+  );
+  queue = queue.filter((op) => {
+    if (op.type === "createMission") return op.localId !== missionId;
+    if (
+      op.type === "updateMission" ||
+      op.type === "deleteMission" ||
+      op.type === "toggleMissionSingle" ||
+      op.type === "toggleMissionOccurrence"
+    ) {
+      return op.missionId !== missionId;
+    }
+    return true;
+  });
+
+  if (!wasCreatedOffline) {
+    queue.push({ id: uid(), type: "deleteMission", missionId });
+  }
+  saveOfflineQueue(userId, queue);
+  notifyOfflineQueued();
+}
+
+export function toggleMissionSingleOffline(
+  userId: string,
+  missionId: string,
+  nextCompleted: boolean,
+  completedAt: string | null,
+): void {
+  const next = readOfflineMissions(userId).map((m) =>
+    m.id === missionId ? { ...m, is_completed: nextCompleted, completed_at: completedAt } : m,
+  );
+  saveOfflineMissions(userId, next);
+
+  const queue = readOfflineQueue(userId).filter(
+    (op) => !(op.type === "toggleMissionSingle" && op.missionId === missionId),
+  );
+  queue.push({ id: uid(), type: "toggleMissionSingle", missionId, nextCompleted, completedAt });
+  saveOfflineQueue(userId, queue);
+  notifyOfflineQueued();
+}
+
+export function toggleMissionOccurrenceOffline(
+  userId: string,
+  missionId: string,
+  occurrenceDate: string,
+  nextCompleted: boolean,
+): void {
+  const current = readOfflineMissionCompletions(userId).filter(
+    (c) => !(c.mission_id === missionId && c.occurrence_date === occurrenceDate),
+  );
+  if (nextCompleted) {
+    current.push({
+      id: uid(),
+      user_id: userId,
+      mission_id: missionId,
+      occurrence_date: occurrenceDate,
+      completed_at: new Date().toISOString(),
+    });
+  }
+  saveOfflineMissionCompletions(userId, current);
+
+  const queue = readOfflineQueue(userId).filter(
+    (op) =>
+      !(
+        op.type === "toggleMissionOccurrence" &&
+        op.missionId === missionId &&
+        op.occurrenceDate === occurrenceDate
+      ),
+  );
+  queue.push({
+    id: uid(),
+    type: "toggleMissionOccurrence",
+    missionId,
+    occurrenceDate,
+    nextCompleted,
+  });
+  saveOfflineQueue(userId, queue);
+  notifyOfflineQueued();
+}
+
 function replaceHabitIdInQueueAndCache(userId: string, oldId: string, newId: string): void {
   const habits = readOfflineHabits(userId).map((h) => (h.id === oldId ? { ...h, id: newId } : h));
   saveOfflineHabits(userId, habits);
@@ -348,12 +717,67 @@ function replaceHabitIdInQueueAndCache(userId: string, oldId: string, newId: str
 }
 
 function replaceFocusSessionIdInQueueAndCache(userId: string, oldId: string, newId: string): void {
-  const sessions = readOfflineFocusSessions(userId).map((s) => (s.id === oldId ? { ...s, id: newId } : s));
+  const sessions = readOfflineFocusSessions(userId).map((s) =>
+    s.id === oldId ? { ...s, id: newId } : s,
+  );
   saveOfflineFocusSessions(userId, sessions);
 
   const queue = readOfflineQueue(userId).map((op) => {
     if (op.type === "deleteFocusSession" && op.sessionId === oldId) {
       return { ...op, sessionId: newId };
+    }
+    return op;
+  });
+  saveOfflineQueue(userId, queue);
+}
+
+function replaceObjectiveIdInQueueAndCache(userId: string, oldId: string, newId: string): void {
+  saveOfflineObjectives(
+    userId,
+    readOfflineObjectives(userId).map((o) => (o.id === oldId ? { ...o, id: newId } : o)),
+  );
+  saveOfflineMissions(
+    userId,
+    readOfflineMissions(userId).map((m) =>
+      m.objective_id === oldId ? { ...m, objective_id: newId } : m,
+    ),
+  );
+
+  const queue = readOfflineQueue(userId).map((op) => {
+    if (op.type === "updateObjective" || op.type === "deleteObjective") {
+      return op.objectiveId === oldId ? { ...op, objectiveId: newId } : op;
+    }
+    if (op.type === "createMission" && op.values.objective_id === oldId) {
+      return { ...op, values: { ...op.values, objective_id: newId } };
+    }
+    if (op.type === "updateMission" && op.values.objective_id === oldId) {
+      return { ...op, values: { ...op.values, objective_id: newId } };
+    }
+    return op;
+  });
+  saveOfflineQueue(userId, queue);
+}
+
+function replaceMissionIdInQueueAndCache(userId: string, oldId: string, newId: string): void {
+  saveOfflineMissions(
+    userId,
+    readOfflineMissions(userId).map((m) => (m.id === oldId ? { ...m, id: newId } : m)),
+  );
+  saveOfflineMissionCompletions(
+    userId,
+    readOfflineMissionCompletions(userId).map((c) =>
+      c.mission_id === oldId ? { ...c, mission_id: newId } : c,
+    ),
+  );
+
+  const queue = readOfflineQueue(userId).map((op) => {
+    if (
+      op.type === "updateMission" ||
+      op.type === "deleteMission" ||
+      op.type === "toggleMissionSingle" ||
+      op.type === "toggleMissionOccurrence"
+    ) {
+      return op.missionId === oldId ? { ...op, missionId: newId } : op;
     }
     return op;
   });
@@ -427,6 +851,69 @@ export async function syncOfflineQueue(queryClient?: QueryClient): Promise<numbe
         } else if (op.type === "deleteFocusSession") {
           const { error } = await supabase.from("focus_sessions").delete().eq("id", op.sessionId);
           if (error) throw error;
+        } else if (op.type === "createObjective") {
+          const { data, error } = await supabase
+            .from("mission_objectives")
+            .insert({ ...op.values, created_at: op.created_at })
+            .select("id")
+            .single();
+          if (error) throw error;
+          if (data?.id && data.id !== op.localId) {
+            replaceObjectiveIdInQueueAndCache(userId, op.localId, data.id);
+          }
+        } else if (op.type === "updateObjective") {
+          const { error } = await supabase
+            .from("mission_objectives")
+            .update(op.values)
+            .eq("id", op.objectiveId);
+          if (error) throw error;
+        } else if (op.type === "deleteObjective") {
+          const { error } = await supabase
+            .from("mission_objectives")
+            .delete()
+            .eq("id", op.objectiveId);
+          if (error) throw error;
+        } else if (op.type === "createMission") {
+          const { data, error } = await supabase
+            .from("missions")
+            .insert({ ...op.values, created_at: op.created_at })
+            .select("id")
+            .single();
+          if (error) throw error;
+          if (data?.id && data.id !== op.localId) {
+            replaceMissionIdInQueueAndCache(userId, op.localId, data.id);
+          }
+        } else if (op.type === "updateMission") {
+          const { error } = await supabase
+            .from("missions")
+            .update(op.values)
+            .eq("id", op.missionId);
+          if (error) throw error;
+        } else if (op.type === "deleteMission") {
+          const { error } = await supabase.from("missions").delete().eq("id", op.missionId);
+          if (error) throw error;
+        } else if (op.type === "toggleMissionSingle") {
+          const { error } = await supabase
+            .from("missions")
+            .update({ is_completed: op.nextCompleted, completed_at: op.completedAt })
+            .eq("id", op.missionId);
+          if (error) throw error;
+        } else if (op.type === "toggleMissionOccurrence") {
+          if (op.nextCompleted) {
+            const { error } = await supabase
+              .from("mission_completions")
+              .insert({ mission_id: op.missionId, occurrence_date: op.occurrenceDate })
+              .select("id")
+              .single();
+            if (error && error.code !== "23505") throw error;
+          } else {
+            const { error } = await supabase
+              .from("mission_completions")
+              .delete()
+              .eq("mission_id", op.missionId)
+              .eq("occurrence_date", op.occurrenceDate);
+            if (error) throw error;
+          }
         }
 
         const remaining = readOfflineQueue(userId).filter((item) => item.id !== op.id);
@@ -447,6 +934,9 @@ export async function syncOfflineQueue(queryClient?: QueryClient): Promise<numbe
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ["habits"] }),
           queryClient.invalidateQueries({ queryKey: ["focus-sessions"] }),
+          queryClient.invalidateQueries({ queryKey: ["mission-objectives"] }),
+          queryClient.invalidateQueries({ queryKey: ["missions"] }),
+          queryClient.invalidateQueries({ queryKey: ["mission-completions"] }),
         ]);
       }
       toast.success(

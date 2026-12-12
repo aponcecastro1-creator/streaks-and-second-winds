@@ -1,8 +1,16 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect, useLocation } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { MenuPager } from "@/components/MenuPager";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { supabase } from "@/integrations/supabase/client";
+import { syncNativeMissionReminders } from "@/lib/mission-reminders";
+import {
+  missionCompletionsQueryOptions,
+  missionsQueryOptions,
+  objectivesQueryOptions,
+} from "@/lib/missions-api";
 import { isOfflineOrNetworkError } from "@/lib/offline-sync";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -32,11 +40,34 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   const { pathname } = useLocation();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      queryClient.ensureQueryData(objectivesQueryOptions()),
+      queryClient.ensureQueryData(missionsQueryOptions()),
+      queryClient.ensureQueryData(missionCompletionsQueryOptions()),
+    ])
+      .then(([objectives, missions, completions]) => {
+        if (active) {
+          void syncNativeMissionReminders(missions, objectives, completions);
+        }
+      })
+      .catch(() => {
+        // Offline cache handles sync on next reload
+      });
+    return () => {
+      active = false;
+    };
+  }, [queryClient]);
+
   const normalized = pathname.replace(/\/$/, "");
   const isMainMenu =
     normalized === "/habitos" ||
     normalized === "/tiempo" ||
-    normalized === "/insignias";
+    normalized === "/calendario" ||
+    normalized === "/misiones";
 
   if (isMainMenu) {
     return (

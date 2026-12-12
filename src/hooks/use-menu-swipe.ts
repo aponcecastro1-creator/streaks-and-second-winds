@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { menuSwipeDestination } from "@/lib/menu-swipe";
 import { menuTransition } from "@/lib/menu-transition";
 
+const MAIN_MENUS = new Set(["/habitos", "/tiempo", "/calendario", "/misiones"]);
 const excluded = 'input, textarea, select, [role="slider"], [role="dialog"], [role="listbox"], [data-no-swipe], [contenteditable="true"]';
 
 function hasOpenDialog() {
@@ -31,8 +32,9 @@ export function useMenuSwipe() {
       suppressClickUntil.current = 0;
       const touch = event.touches[0];
       if (!touch || event.touches.length !== 1 || hasOpenDialog() || isExcluded(event.target, event.currentTarget)) return;
-      if (pathname !== "/habitos" && pathname !== "/insignias" && pathname !== "/habitos/" && pathname !== "/insignias/") return;
-      gesture.current = { x: touch.clientX, y: touch.clientY, path: pathname.replace(/\/$/, "") };
+      const normalized = pathname.replace(/\/$/, "");
+      if (!MAIN_MENUS.has(normalized)) return;
+      gesture.current = { x: touch.clientX, y: touch.clientY, path: normalized };
     },
     onTouchMoveCapture(event: TouchEvent<HTMLDivElement>) {
       const start = gesture.current;

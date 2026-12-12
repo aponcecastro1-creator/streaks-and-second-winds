@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
-import { LogOut } from "lucide-react";
+import { Award, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { InstallAppButton } from "./InstallAppButton";
@@ -28,7 +28,7 @@ export function AppHeader() {
     <header className="sticky top-0 z-30 shrink-0 border-b bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
         <Logo />
-        <nav className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5" aria-label="Secciones">
+        <nav className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2" aria-label="Secciones">
           <div className="hidden items-center gap-1 rounded-full border border-border/70 bg-muted/50 p-1 sm:flex">
             <Link
               to="/habitos"
@@ -47,22 +47,34 @@ export function AppHeader() {
               Tiempo
             </Link>
             <Link
-              to="/finanzas"
+              to="/calendario"
               className={navItem}
               activeProps={{ className: navItemActive }}
               inactiveProps={{ className: navItemInactive }}
             >
-              Finanzas
+              Calendario
             </Link>
             <Link
-              to="/insignias"
+              to="/misiones"
               className={navItem}
               activeProps={{ className: navItemActive }}
               inactiveProps={{ className: navItemInactive }}
             >
-              Mis Insignias
+              Misiones
             </Link>
           </div>
+
+          <Link
+            to="/insignias"
+            aria-label="Insignias"
+            title="Insignias"
+            className="inline-flex h-9 w-9 shrink-0 touch-manipulation items-center justify-center rounded-lg transition-colors hover:bg-accent"
+            activeProps={{ className: "bg-progress/15 text-progress ring-1 ring-progress/40" }}
+            inactiveProps={{ className: "text-muted-foreground hover:text-foreground" }}
+          >
+            <Award className="h-4 w-4" />
+          </Link>
+
           <HabitGuideButton />
           <InstallAppButton />
           <span className="hidden max-w-44 truncate text-xs text-muted-foreground lg:inline">
