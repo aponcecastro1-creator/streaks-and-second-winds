@@ -5,16 +5,16 @@ const STAGE: Record<Tier, number> = { bronze: 0, silver: 1, gold: 2, onyx: 3 };
 // Each family has its own outline, with four genuinely different architectures.
 const FRAMES: Record<string, readonly string[]> = {
   spoon: [
-    "M80 30C119 25 139 54 131 89C125 121 100 145 75 143C42 141 22 112 29 79C35 50 56 33 80 30Z",
-    "M80 19C121 19 144 47 140 83L150 102 130 115C113 143 90 159 65 151L40 159 36 139C10 116 13 80 29 55L25 35 49 34C60 24 70 20 80 19Z",
-    "M79 10 97 28C123 23 143 42 140 65L156 76 140 97C143 125 125 147 101 146L82 169 65 148C37 152 17 129 20 107L4 93 22 72C15 46 37 24 59 29Z",
-    "M80 5 102 23 126 15 131 43 156 54 140 80 154 107 129 120 124 151 96 148 79 175 61 153 32 160 29 132 5 121 20 93 6 67 30 53 36 24 63 29Z",
+    "M80 24C116 24 134 52 134 89C134 126 116 154 80 154C44 154 26 126 26 89C26 52 44 24 80 24Z",
+    "M80 18 118 32 142 64 136 89 142 114 118 146 80 160 42 146 18 114 24 89 18 64 42 32Z",
+    "M80 10 100 28 128 24 136 52 154 72 140 89 154 106 136 126 128 154 100 150 80 168 60 150 32 154 24 126 6 106 20 89 6 72 24 52 32 24 60 28Z",
+    "M80 4 98 22 124 14 130 40 154 52 142 74 156 89 142 104 154 126 130 138 124 164 98 156 80 174 62 156 36 164 30 138 6 126 18 104 4 89 18 74 6 52 30 40 36 14 62 22Z",
   ],
   code: [
-    "M36 35H115L130 50V135H29V48Z",
-    "M32 29H121V42H140V74H131V108H143V140H22V114H12V80H24V44H32Z",
-    "M21 44 56 29V18H109V32L145 42V132L112 144V158H50V145L14 133V49Z",
-    "M41 16H112V29H135V49H151V81H137V105H153V132H129V155H108V171H38V152H14V122H25V96H7V61H26V36H41ZM140 18H153V31H140ZM6 145H18V160H6Z",
+    "M44 30H116L134 48V130L116 148H44L26 130V48Z",
+    "M46 22H114V34H136V66H146V112H136V144H114V156H46V144H24V112H14V66H24V34H46Z",
+    "M52 14H108V28H132L148 44V74H138V104H148V134L132 150H108V164H52V150H28L12 134V104H22V74H12V44L28 28H52Z",
+    "M50 8H110V22H136V44H152V74H142V104H152V134H136V156H110V170H50V156H24V134H8V104H18V74H8V44H24V22H50ZM14 14H26V26H14ZM134 14H146V26H134ZM14 152H26V164H14ZM134 152H146V164H134Z",
   ],
   chosen: [
     "M12 87Q80 8 148 87Q80 160 12 87Z",
@@ -53,10 +53,16 @@ const FRAMES: Record<string, readonly string[]> = {
     "M80 4 100 28 136 20 154 52 134 88 154 122 122 150 96 154 80 175 64 154 38 150 6 122 26 88 6 52 24 20 60 28Z",
   ],
   redpill: ["M80 17C109 17 130 41 130 68V109C130 140 109 161 80 161S30 140 30 109V68C30 41 51 17 80 17Z"],
-  glitch: ["M31 28 59 49H103L132 25 128 68 144 83 129 103 139 124 116 142 98 135 81 163 58 142 25 147 31 118 15 99 30 75ZM8 71H23V82H8ZM137 141H152V154H137Z"],
-  sync: ["M80 9 94 40 123 23 122 57 153 60 135 88 151 117 118 119 120 151 92 136 80 170 67 137 37 151 39 120 7 117 24 89 6 61 38 56 37 23 66 40Z"],
+  glitch: [
+    "M30 26 58 47H104L134 23 128 66 148 80 130 101 141 124 117 142 99 135 82 164 58 142 24 148 31 117 13 98 29 73ZM7 66H24V76H7ZM138 138H154V150H138ZM135 39H151V48H135Z",
+  ],
+  sync: [
+    "M80 10 94 40 123 23 122 57 153 60 136 89 151 118 118 120 120 151 92 137 80 170 68 137 40 151 42 120 9 118 24 89 7 60 38 57 37 23 66 40Z",
+  ],
   architect: ["M80 10 131 40 146 74 132 107 152 143 111 150 80 170 49 150 8 143 28 107 14 74 29 40Z"],
-  bullet: ["M9 60 91 16 147 25 137 54 155 67 136 88 147 111 109 133 98 160 18 153 32 119 6 105 29 83Z"],
+  bullet: [
+    "M80 10 106 28 138 24 134 56 154 88 134 120 138 150 106 146 80 168 54 146 22 150 26 120 6 88 26 56 22 24 54 28Z",
+  ],
   deepdive: ["M80 14C116 14 144 42 144 86C144 128 116 162 80 162C44 162 16 128 16 86C16 42 44 14 80 14Z"],
   zenith: ["M80 8 108 32 144 36 136 74 154 104 124 130 116 162 80 150 44 162 36 130 6 104 24 74 16 36 52 32Z"],
 };
@@ -69,26 +75,85 @@ export function badgeOutline(symbol: string, tier: Tier): string {
 export function BadgeFrame({ symbol, tier, metal }: { symbol: string; tier: Tier; metal: string }) {
   const stage = STAGE[tier];
   const outline = badgeOutline(symbol, tier);
-  return <>
-    <path d={outline} fill={metal} stroke="var(--medal-shade)" strokeWidth="2" />
-    <path d={outline} transform="translate(80 89) scale(.9) translate(-80 -89)" fill="var(--medal-core)" stroke="var(--medal-shine)" strokeWidth="1.2" />
-    <path d={outline} transform="translate(80 89) scale(.83) translate(-80 -89)" fill="none" stroke="var(--medal-metal)" strokeWidth="2" />
-    <g fill="none" stroke="var(--medal-energy)" strokeWidth="1.1" opacity=".8">
-      {symbol === "spoon" && Array.from({ length: stage + 1 }, (_, i) => <ellipse key={i} cx="80" cy="89" rx={42 + i * 7} ry={46 + i * 6} transform={`rotate(${i * 35 - 20} 80 89)`} strokeDasharray="38 12 9 18" />)}
-      {symbol === "code" && Array.from({ length: stage + 1 }, (_, i) => <path key={i} d={`M${34 - i * 5} ${49 + i * 17}h13m66 0h${10 + i * 4}M${37 + i * 12} 129v12h8`} />)}
-      {symbol === "chosen" && <><ellipse cx="80" cy="87" rx={49 + stage * 3} ry={25 + stage * 9} />{stage > 0 && <circle cx="80" cy="87" r={42 + stage * 5} strokeDasharray="12 7" />}</>}
-      {symbol === "construct" && Array.from({ length: stage + 1 }, (_, i) => <path key={i} d={`M${30 - i * 5} ${62 - i * 9}Q80 ${14 - i * 4} ${130 + i * 5} ${62 - i * 9}M80 ${125 + i * 6}v7`} />)}
-      {symbol === "download" && Array.from({ length: stage + 1 }, (_, i) => <path key={i} d={`M52 ${55 + i * 18}H${35 - i * 4}l-9-9m82 9h${17 + i * 4}l9-9`} />)}
-      {symbol === "overclock" && Array.from({ length: stage + 1 }, (_, i) => <circle key={i} cx="80" cy="88" r={38 + i * 8} strokeDasharray="16 8 4 8" />)}
-      {symbol === "operator" && Array.from({ length: stage + 1 }, (_, i) => <path key={i} d={`M${28 - i * 4} ${72 - i * 8}V${106 + i * 8}M${132 + i * 4} ${72 - i * 8}V${106 + i * 8}`} />)}
-      {symbol === "uplink" && Array.from({ length: stage + 1 }, (_, i) => <path key={i} d={`M${40 - i * 5} 88H${22 - i * 3}M${120 + i * 5} 88H${138 + i * 3}M80 ${36 - i * 5}V24`} />)}
-      {symbol === "architect" && <path d="M80 22 123 49 80 74 37 49ZM37 49V106L80 134 123 106V49M80 74V134M28 132H132M45 144H115" />}
-      {symbol === "bullet" && <path d="M20 104Q71 24 135 42M30 136Q84 64 140 82" strokeDasharray="14 6" />}
-      {symbol === "glitch" && <path d="M20 56H54M111 54H140M24 125H62M107 131H139" />}
-      {symbol === "sync" && <circle cx="80" cy="89" r="53" strokeDasharray="21 9" />}
-      {symbol === "redpill" && <path d="M43 64V109Q43 144 80 148M117 109V64Q117 32 80 30" />}
-      {symbol === "deepdive" && <><circle cx="80" cy="87" r="46" strokeDasharray="10 6" /><circle cx="80" cy="87" r="55" strokeDasharray="4 10" /></>}
-      {symbol === "zenith" && <path d="M80 22V34M80 140V152M22 87H34M126 87H138M38 45L47 54M113 120L122 129M122 45L113 54M47 120L38 129" />}
-    </g>
-  </>;
+  return (
+    <>
+      <path d={outline} fill={metal} stroke="var(--medal-shade)" strokeWidth="2" />
+      <path
+        d={outline}
+        transform="translate(80 89) scale(.9) translate(-80 -89)"
+        fill="var(--medal-core)"
+        stroke="var(--medal-shine)"
+        strokeWidth="1.2"
+      />
+      <path
+        d={outline}
+        transform="translate(80 89) scale(.83) translate(-80 -89)"
+        fill="none"
+        stroke="var(--medal-metal)"
+        strokeWidth="2"
+      />
+      <g fill="none" stroke="var(--medal-energy)" strokeWidth="1.1" opacity=".8">
+        {symbol === "spoon" &&
+          Array.from({ length: stage + 1 }, (_, i) => (
+            <circle key={i} cx="80" cy="89" r={42 + i * 7} strokeDasharray="24 10 6 10" />
+          ))}
+        {symbol === "code" &&
+          Array.from({ length: stage + 1 }, (_, i) => (
+            <path
+              key={i}
+              d={`M${34 - i * 4} ${52 + i * 16}H${44 - i * 3}M${116 + i * 3} ${52 + i * 16}H${126 + i * 4}M${72 - i * 8} 135H${88 + i * 8}`}
+            />
+          ))}
+        {symbol === "chosen" && (
+          <>
+            <ellipse cx="80" cy="87" rx={49 + stage * 3} ry={25 + stage * 9} />
+            {stage > 0 && <circle cx="80" cy="87" r={42 + stage * 5} strokeDasharray="12 7" />}
+          </>
+        )}
+        {symbol === "construct" &&
+          Array.from({ length: stage + 1 }, (_, i) => (
+            <path key={i} d={`M${30 - i * 5} ${62 - i * 9}Q80 ${14 - i * 4} ${130 + i * 5} ${62 - i * 9}M80 ${125 + i * 6}v7`} />
+          ))}
+        {symbol === "download" &&
+          Array.from({ length: stage + 1 }, (_, i) => (
+            <path key={i} d={`M52 ${55 + i * 18}H${35 - i * 4}l-9-9m82 9h${17 + i * 4}l9-9`} />
+          ))}
+        {symbol === "overclock" &&
+          Array.from({ length: stage + 1 }, (_, i) => (
+            <circle key={i} cx="80" cy="88" r={38 + i * 8} strokeDasharray="16 8 4 8" />
+          ))}
+        {symbol === "operator" &&
+          Array.from({ length: stage + 1 }, (_, i) => (
+            <path key={i} d={`M${28 - i * 4} ${72 - i * 8}V${106 + i * 8}M${132 + i * 4} ${72 - i * 8}V${106 + i * 8}`} />
+          ))}
+        {symbol === "uplink" &&
+          Array.from({ length: stage + 1 }, (_, i) => (
+            <path key={i} d={`M${40 - i * 5} 88H${22 - i * 3}M${120 + i * 5} 88H${138 + i * 3}M80 ${36 - i * 5}V24`} />
+          ))}
+        {symbol === "architect" && (
+          <path d="M80 22 123 49 80 74 37 49ZM37 49V106L80 134 123 106V49M80 74V134M28 132H132M45 144H115" />
+        )}
+        {symbol === "bullet" && (
+          <path d="M36 44Q20 88 36 132M124 44Q140 88 124 132M46 54Q34 88 46 122M114 54Q126 88 114 122" strokeDasharray="12 6" />
+        )}
+        {symbol === "glitch" && (
+          <>
+            <path d="M18 54H54M112 52H142M22 124H60M108 132H141" />
+            <path d="M26 88H40M121 72H138" stroke="var(--medal-glitch)" />
+          </>
+        )}
+        {symbol === "sync" && <circle cx="80" cy="89" r="53" strokeDasharray="18 8" />}
+        {symbol === "redpill" && <path d="M43 64V109Q43 144 80 148M117 109V64Q117 32 80 30" />}
+        {symbol === "deepdive" && (
+          <>
+            <circle cx="80" cy="87" r="46" strokeDasharray="10 6" />
+            <circle cx="80" cy="87" r="55" strokeDasharray="4 10" />
+          </>
+        )}
+        {symbol === "zenith" && (
+          <path d="M80 22V34M80 140V152M22 87H34M126 87H138M38 45L47 54M113 120L122 129M122 45L113 54M47 120L38 129" />
+        )}
+      </g>
+    </>
+  );
 }

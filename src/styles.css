@@ -178,6 +178,12 @@
 .medal-onyx { --medal-metal: var(--medal-onyx); --medal-shine: var(--medal-onyx-shine); --medal-shade: var(--medal-onyx-shade); }
 .medal-locked { --medal-metal: var(--muted-foreground); --medal-shine: var(--foreground); --medal-shade: var(--border); }
 
+.badge-card {
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 250px;
+}
+
 .badge-medallion {
   --medal-core: var(--medal-dark);
   --medal-core-light: var(--medal-dark-light);
@@ -190,20 +196,13 @@
   height: auto;
   aspect-ratio: 8 / 9;
   overflow: visible;
-  filter: drop-shadow(var(--shadow-medallion));
-  transition: transform 250ms ease, filter 250ms ease;
-}
-.badge-medallion.medal-onyx[data-locked="false"] {
-  filter:
-    drop-shadow(0 0 11px color-mix(in oklab, var(--medal-onyx-shine) 48%, transparent))
-    drop-shadow(var(--shadow-medallion));
+  transition: transform 250ms ease;
 }
 .badge-medallion.medal-locked {
   --medal-energy: var(--muted-foreground);
   --medal-pill: var(--muted-foreground);
   --medal-glitch: var(--muted-foreground);
   --medal-ink: var(--muted-foreground);
-  filter: none;
 }
 
 .badge-rank[aria-pressed="true"] {
@@ -284,16 +283,11 @@
   .medal-onyx-ring {
     transform-box: fill-box;
     transform-origin: center;
+    will-change: transform;
     animation: medal-onyx-orbit 18s linear infinite;
   }
-  .medal-onyx-aura {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: medal-onyx-pulse 3.2s ease-in-out infinite;
-  }
   .medal-onyx-spark {
-    transform-box: fill-box;
-    transform-origin: center;
+    will-change: opacity;
     animation: medal-onyx-twinkle 2.8s ease-in-out infinite;
   }
   .medal-onyx-spark.delay-1 { animation-delay: 0.7s; }
@@ -327,13 +321,9 @@
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
-@keyframes medal-onyx-pulse {
-  0%, 100% { opacity: 0.78; transform: scale(0.97); }
-  50% { opacity: 1; transform: scale(1.04); }
-}
 @keyframes medal-onyx-twinkle {
-  0%, 100% { opacity: 0.25; transform: scale(0.75); }
-  50% { opacity: 0.95; transform: scale(1.15); }
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.95; }
 }
 
 @layer base {

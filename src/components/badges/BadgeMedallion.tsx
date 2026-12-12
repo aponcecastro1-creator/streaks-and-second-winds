@@ -5,6 +5,12 @@ import { BadgeFrame, badgeOutline } from "./BadgeFrame";
 
 type Props = { symbol: string; tier: Tier | null; label: string; className?: string; locked?: boolean };
 
+const ZENITH_HEAD_CX = 80;
+const ZENITH_HEAD_CY = 57;
+const ZENITH_HEAD_R = 8.5;
+const ZENITH_BODY_PATH =
+  "M80 68C89 68 94 74 96 84L106 94C113 99 113 109 102 110Q80 113 58 110C47 109 47 99 54 94L64 84C66 74 71 68 80 68Z";
+
 /** All artwork is native SVG; no downloaded assets, canvas or animation loop. */
 export function BadgeMedallion({ symbol, tier, label, className, locked = false }: Props) {
   const id = useId().replace(/:/g, "");
@@ -70,8 +76,8 @@ export function BadgeMedallion({ symbol, tier, label, className, locked = false 
         </radialGradient>
         {isOnyxApex && (
           <radialGradient id={`${id}-onyx-aura`} cx=".5" cy=".5" r=".5">
-            <stop offset="0" stopColor="var(--medal-onyx-shine)" stopOpacity=".36" />
-            <stop offset=".68" stopColor="var(--medal-code)" stopOpacity=".12" />
+            <stop offset="0" stopColor="var(--medal-onyx-shine)" stopOpacity=".5" />
+            <stop offset=".62" stopColor="var(--medal-code)" stopOpacity=".18" />
             <stop offset="1" stopColor="var(--medal-onyx-shine)" stopOpacity="0" />
           </radialGradient>
         )}
@@ -81,11 +87,17 @@ export function BadgeMedallion({ symbol, tier, label, className, locked = false 
         <clipPath id={`${id}-clip`}>
           <path d={badgeOutline(symbol, visualTier)} />
         </clipPath>
+        {symbol === "zenith" && (
+          <clipPath id={`${id}-zenith-clip`}>
+            <circle cx={ZENITH_HEAD_CX} cy={ZENITH_HEAD_CY} r={ZENITH_HEAD_R} />
+            <path d={ZENITH_BODY_PATH} />
+          </clipPath>
+        )}
       </defs>
 
       {isOnyxApex && (
         <g pointerEvents="none">
-          <circle className="medal-onyx-aura" cx="80" cy="89" r="80" fill={paint("onyx-aura")} />
+          <circle cx="80" cy="89" r="80" fill={paint("onyx-aura")} />
           <circle
             className="medal-onyx-ring"
             cx="80"
@@ -95,7 +107,7 @@ export function BadgeMedallion({ symbol, tier, label, className, locked = false 
             stroke="var(--medal-onyx-shine)"
             strokeWidth="1.2"
             strokeDasharray="10 8 2 8"
-            opacity=".65"
+            opacity=".7"
           />
         </g>
       )}
@@ -117,7 +129,7 @@ export function BadgeMedallion({ symbol, tier, label, className, locked = false 
         </g>
         <circle cx="80" cy="87" r="37" fill="none" stroke="var(--medal-metal)" strokeOpacity=".2" strokeDasharray="1 4" />
         <g className="medal-symbol" stroke="var(--medal-ink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <BadgeSymbol symbol={symbol} metal={paint("metal")} />
+          <BadgeSymbol symbol={symbol} metal={paint("metal")} zenithClip={paint("zenith-clip")} />
         </g>
         <path d="M33 32H127V144H33Z" fill={paint("scan")} pointerEvents="none" />
         <g className="medal-shimmer" pointerEvents="none">
@@ -138,7 +150,15 @@ export function BadgeMedallion({ symbol, tier, label, className, locked = false 
   );
 }
 
-function BadgeSymbol({ symbol, metal }: { symbol: string; metal: string }) {
+function BadgeSymbol({
+  symbol,
+  metal,
+  zenithClip,
+}: {
+  symbol: string;
+  metal: string;
+  zenithClip: string;
+}) {
   switch (symbol) {
     case "spoon":
       return (
@@ -157,11 +177,24 @@ function BadgeSymbol({ symbol, metal }: { symbol: string; metal: string }) {
     case "code":
       return (
         <>
-          <path d="M48 57H106V111H48Z" fill="var(--medal-core)" />
-          <path d="M48 68H106M54 62H58M63 62H67" fill="none" />
-          <path d="m68 78-10 9 10 9m17-18 10 9-10 9m-5-19-7 22" fill="none" stroke="var(--medal-energy)" strokeWidth="3" />
-          <path d="M94 53H106V63H94ZM107 72H117V82H107ZM99 100H110V110H99Z" fill={metal} strokeWidth="1" />
-          <path d="M54 104H70M75 104H86M112 91H121" stroke="var(--medal-energy)" />
+          <rect x="48" y="58" width="64" height="56" rx="6" fill="var(--medal-core)" stroke="var(--medal-shine)" />
+          <path d="M48 70H112" fill="none" stroke="var(--medal-shine)" />
+          <circle cx="56" cy="64" r="1.8" fill="var(--medal-energy)" stroke="none" />
+          <circle cx="104" cy="64" r="1.8" fill="var(--medal-energy)" stroke="none" />
+          <path d="M68 64H92" stroke="var(--medal-energy)" />
+          <path
+            d="M64 81 56 89 64 97M96 81 104 89 96 97"
+            fill="none"
+            stroke="var(--medal-energy)"
+            strokeWidth="2.8"
+          />
+          <path
+            d="M80 78V100M75 84 80 78 85 84M75 94 80 100 85 94"
+            fill="none"
+            stroke="var(--medal-shine)"
+            strokeWidth="2.4"
+          />
+          <path d="M58 106H72M88 106H102M42 78H48M112 78H118M42 94H48M112 94H118" stroke="var(--medal-energy)" />
         </>
       );
     case "chosen":
@@ -214,8 +247,12 @@ function BadgeSymbol({ symbol, metal }: { symbol: string; metal: string }) {
     case "uplink":
       return (
         <>
-          <path d="M80 53V114M56 67H104" stroke={metal} strokeWidth="3" />
-          <path d="M48 84 56 67 64 84Q56 93 48 84ZM96 84 104 67 112 84Q104 93 96 84Z" fill={metal} />
+          <path d="M80 53V114M56 67H104" stroke="var(--medal-metal)" strokeWidth="3" />
+          <path
+            d="M48 84 56 67 64 84Q56 93 48 84ZM96 84 104 67 112 84Q104 93 96 84Z"
+            fill="var(--medal-metal)"
+            stroke="var(--medal-shine)"
+          />
           <circle cx="80" cy="86" r="10" fill="var(--medal-core)" stroke="var(--medal-energy)" strokeWidth="2" />
           <path d="M65 116H95M77 86H83M80 81V86" stroke="var(--medal-energy)" />
         </>
@@ -237,24 +274,39 @@ function BadgeSymbol({ symbol, metal }: { symbol: string; metal: string }) {
       return (
         <>
           <path
-            d="M65 104Q52 97 58 85L61 60 74 71 88 71 103 59 105 87Q111 101 97 108H65"
+            d="M56 76 54 54 69 65H89L104 54 102 76Q107 92 100 108H55Q49 92 56 76ZM98 104Q117 103 115 86Q114 78 108 81"
             fill="var(--medal-glitch)"
             stroke="none"
-            opacity=".6"
-            transform="translate(5 -2)"
+            opacity=".52"
+            transform="translate(5 -3)"
           />
-          <path d="M58 109Q45 100 50 87L54 60 69 73H86L101 60 99 90Q103 106 86 110Z" fill="var(--medal-core)" />
-          <path d="m59 87 10 3m16 0 9-3m-21 12 5 3 5-3M51 94H39M99 96H116" stroke="var(--medal-energy)" />
-          <path d="M43 78H65M83 78H116M53 105H90" stroke="var(--medal-glitch)" strokeWidth="3" />
+          <path
+            d="M56 76 54 54 69 65H89L104 54 102 76Q107 92 100 108H55Q49 92 56 76Z"
+            fill="var(--medal-pill)"
+            stroke="none"
+            opacity=".38"
+            transform="translate(-4 2)"
+          />
+          <path
+            d="M56 76 54 54 69 65H89L104 54 102 76Q107 92 100 108H55Q49 92 56 76Z"
+            fill="var(--medal-core)"
+          />
+          <path d="M98 104Q117 103 115 86Q114 78 108 81" fill="none" stroke={metal} strokeWidth="3" />
+          <path d="m63 75 8 3-4 4Zm32 0-8 3 4 4Z" fill="var(--medal-energy)" stroke="none" />
+          <path d="m77 83 2 3 2-3Z" fill={metal} stroke="none" />
+          <path d="M43 81H59M41 87H57M101 82H116M104 88H113" stroke="var(--medal-energy)" strokeWidth="1.5" />
+          <path d="M39 71H63M86 69H118M47 97H92M98 94H121" stroke="var(--medal-glitch)" strokeWidth="2.6" />
         </>
       );
     case "sync":
       return (
         <>
-          <circle cx="80" cy="86" r="28" fill="none" strokeDasharray="32 7" strokeWidth="3" />
-          <path d="m80 51 6 23 23-9-16 18 23 10-25 3-2 25-12-21-20 14 11-22-22-13 25 2Z" fill={metal} />
-          <circle cx="80" cy="86" r="10" fill="var(--medal-energy)" stroke="var(--medal-core)" />
-          <path d="M80 43V51M80 121V129M37 86H45M115 86H123" stroke="var(--medal-energy)" />
+          <g fill="none" stroke="var(--medal-energy)" strokeWidth="2.4">
+            <path d="M58 64A31 31 0 0 1 102 64M102 108A31 31 0 0 1 58 108M52 72A31 31 0 0 0 52 100M108 72A31 31 0 0 1 108 100" />
+            <path d="M80 48V67M74 61 80 68 86 61M80 124V105M74 111 80 104 86 111M42 86H61M55 80 62 86 55 92M118 86H99M105 80 98 86 105 92" />
+          </g>
+          <path d="m80 69 8 9 9 8-9 8-8 9-8-9-9-8 9-8Z" fill={metal} />
+          <circle cx="80" cy="86" r="5" fill="var(--medal-energy)" stroke="var(--medal-core)" />
         </>
       );
     case "architect":
@@ -277,15 +329,13 @@ function BadgeSymbol({ symbol, metal }: { symbol: string; metal: string }) {
     case "bullet":
       return (
         <>
-          <g fill="none" stroke="var(--medal-energy)" opacity=".6">
-            <ellipse cx="94" cy="75" rx="9" ry="20" transform="rotate(62 94 75)" />
-            <ellipse cx="101" cy="102" rx="8" ry="19" transform="rotate(62 101 102)" />
-            <path d="M37 92Q59 67 102 69M40 119Q62 91 112 97" strokeDasharray="4 5" />
-          </g>
-          <path d="m54 82 46-20q15-5 20 1l-8 12-50 18Z" fill={metal} />
-          <path d="m63 111 44-19q15-5 20 1l-8 12-48 16Z" fill={metal} />
-          <path d="m99 63 10 14m-3 16 9 14" stroke="var(--medal-shade)" />
-          <path d="m49 87-10 5m19 24-10 5" stroke="var(--medal-shine)" />
+          <path d="M29 65H40M50 86H71M29 107H40" stroke="var(--medal-energy)" strokeWidth="1.8" />
+          <path d="M44 59H68Q84 65 68 71H44Z" fill={metal} />
+          <path d="M52 59V71" stroke="var(--medal-shade)" strokeWidth="1.4" />
+          <path d="M76 80H102Q118 86 102 92H76Z" fill={metal} />
+          <path d="M84 80V92" stroke="var(--medal-shade)" strokeWidth="1.4" />
+          <path d="M44 101H68Q84 107 68 113H44Z" fill={metal} />
+          <path d="M52 101V113" stroke="var(--medal-shade)" strokeWidth="1.4" />
         </>
       );
     case "deepdive":
@@ -301,10 +351,31 @@ function BadgeSymbol({ symbol, metal }: { symbol: string; metal: string }) {
     case "zenith":
       return (
         <>
-          <path d="M46 86Q80 55 114 86Q80 117 46 86Z" fill={metal} />
-          <circle cx="80" cy="86" r="15" fill="var(--medal-core)" />
-          <path d="M80 73V86L89 91" fill="none" stroke="var(--medal-energy)" strokeWidth="2.5" />
-          <path d="M80 48V59M80 113V124M41 86H52M108 86H119" stroke="var(--medal-energy)" />
+          <circle
+            cx={ZENITH_HEAD_CX}
+            cy={ZENITH_HEAD_CY}
+            r={ZENITH_HEAD_R}
+            fill="var(--medal-core)"
+            stroke="var(--medal-shine)"
+          />
+          <path d={ZENITH_BODY_PATH} fill="var(--medal-core)" stroke="var(--medal-shine)" />
+          <g
+            clipPath={zenithClip}
+            fill="var(--medal-energy)"
+            stroke="none"
+            fontFamily="monospace"
+            fontSize="6.5"
+            fontWeight="700"
+            textAnchor="middle"
+          >
+            <text x="80" y="55">101</text>
+            <text x="80" y="62">0110</text>
+            <text x="80" y="75">10101</text>
+            <text x="80" y="83">011001</text>
+            <text x="80" y="91">1101010</text>
+            <text x="80" y="99">010110110</text>
+            <text x="80" y="107">10110010110</text>
+          </g>
         </>
       );
     default:

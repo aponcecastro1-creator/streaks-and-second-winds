@@ -38,20 +38,13 @@ const TIER_STYLE: Record<Tier, string> = {
   onyx: "medal-onyx medal-chip text-white hover:text-white",
 };
 
-type Filter = "all" | "habits" | "focus" | "progress" | "unlocked" | "epic";
+type Filter = "all" | "habits" | "focus";
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "Todas" },
   { key: "habits", label: "Hábitos" },
   { key: "focus", label: "Tiempo" },
-  { key: "progress", label: "En curso" },
-  { key: "unlocked", label: "Desbloqueadas" },
-  { key: "epic", label: "Momentos épicos" },
 ];
-
-function badgeTier(b: Badge): Tier | null {
-  return b.kind === "progressive" ? b.tier : b.count > 0 ? b.tier : null;
-}
 
 export function BadgesView() {
   const { data: habits } = useSuspenseQuery(habitsQueryOptions());
@@ -83,9 +76,6 @@ export function BadgesView() {
   const shown = summary.badges.filter((b) => {
     if (filter === "habits") return b.category === "habits";
     if (filter === "focus") return b.category === "focus";
-    if (filter === "epic") return b.kind === "epic";
-    if (filter === "unlocked") return badgeTier(b) !== null;
-    if (filter === "progress") return b.kind === "progressive" && b.next !== null;
     return true;
   });
 
@@ -124,9 +114,6 @@ export function BadgesView() {
         {shown.map((b) => (
           <BadgeCard key={b.id} badge={b} />
         ))}
-        {shown.length === 0 && (
-          <p className="text-sm text-muted-foreground">Nada por aquí todavía. Sigue marcando o registrando sesiones de enfoque.</p>
-        )}
       </div>
     </main>
   );
@@ -142,8 +129,8 @@ function BadgeCard({ badge }: { badge: Badge }) {
   return (
     <article
       className={cn(
-        "badge-card rounded-lg border bg-card p-4 transition-shadow",
-        isOnyxUnlocked && "border-emerald-400/55 shadow-[0_0_26px_-8px_rgba(52,211,153,0.38)]",
+        "badge-card rounded-lg border bg-card p-4 transition-colors",
+        isOnyxUnlocked && "border-emerald-400/55 shadow-[inset_0_0_24px_-12px_rgba(52,211,153,0.42)]",
       )}
       aria-label={badge.name}
     >
