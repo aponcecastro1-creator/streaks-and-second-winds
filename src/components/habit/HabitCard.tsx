@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { ArrowRight, Crown, Flame, TrendingDown, TrendingUp } from "lucide-react";
 import type { HabitState } from "@/lib/habit-engine";
 import { HabitIcon } from "@/lib/habit-icons";
@@ -15,10 +14,12 @@ interface Props {
   today: string;
   index?: number;
   compact?: boolean;
+  onOpenDetail?: (habitId: string) => void;
 }
 
-export function HabitCard({ habit, state, today, index = 0, compact = false }: Props) {
+export function HabitCard({ habit, state, today, index = 0, compact = false, onOpenDetail }: Props) {
   const established = state.phase.key === "established";
+  const openDetail = () => onOpenDetail?.(habit.id);
 
   return (
     <article
@@ -38,30 +39,27 @@ export function HabitCard({ habit, state, today, index = 0, compact = false }: P
             : "grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3",
         )}
       >
-        <div className={cn("flex min-w-0 items-center gap-3", !compact && "col-span-2 items-start")}>
-          <div
-            className={cn(
-              "flex shrink-0 items-center justify-center rounded-xl border",
-              compact ? "h-9 w-9" : "h-11 w-11",
-              state.value > 0 && "border-progress/30 bg-progress/10 text-progress",
-              state.value < 0 && "border-regress/30 bg-regress/10 text-regress",
-              state.value === 0 && "border-midpoint/30 bg-midpoint/10 text-midpoint",
-            )}
+        {compact ? (
+          <button
+            type="button"
+            onClick={openDetail}
+            aria-label={`Ver evolución de ${habit.name}`}
+            className="flex min-w-0 flex-1 cursor-pointer touch-manipulation items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <HabitIcon name={habit.icon} className={compact ? "h-4 w-4" : "h-5 w-5"} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <Link
-              to="/habitos/$habitId"
-              params={{ habitId: habit.id }}
-              className="block min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              aria-label={`Ver evolución de ${habit.name}`}
+            <div
+              className={cn(
+                "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border",
+                state.value > 0 && "border-progress/30 bg-progress/10 text-progress",
+                state.value < 0 && "border-regress/30 bg-regress/10 text-regress",
+                state.value === 0 && "border-midpoint/30 bg-midpoint/10 text-midpoint",
+              )}
             >
-              <h3 className={cn("font-bold", compact ? "truncate text-sm" : "line-clamp-2 break-words [overflow-wrap:anywhere] text-lg")} title={habit.name}>
+              <HabitIcon name={habit.icon} className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate text-sm font-bold" title={habit.name}>
                 {habit.name}
               </h3>
-            </Link>
-            {compact ? (
               <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
                 Balance{" "}
                 <span
@@ -76,9 +74,35 @@ export function HabitCard({ habit, state, today, index = 0, compact = false }: P
                 </span>{" "}
                 / {state.goal}
               </div>
-            ) : null}
+            </div>
+          </button>
+        ) : (
+          <div className="col-span-2 flex min-w-0 items-start gap-3">
+            <div
+              className={cn(
+                "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border",
+                state.value > 0 && "border-progress/30 bg-progress/10 text-progress",
+                state.value < 0 && "border-regress/30 bg-regress/10 text-regress",
+                state.value === 0 && "border-midpoint/30 bg-midpoint/10 text-midpoint",
+              )}
+            >
+              <HabitIcon name={habit.icon} className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={openDetail}
+                className="block min-w-0 max-w-full cursor-pointer touch-manipulation rounded-sm text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                aria-label={`Ver evolución de ${habit.name}`}
+              >
+                <h3 className="line-clamp-2 text-lg font-bold break-words [overflow-wrap:anywhere]" title={habit.name}>
+                  {habit.name}
+                </h3>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
+
         {!compact && (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <PhaseBadge phase={state.phase} />
@@ -140,13 +164,13 @@ export function HabitCard({ habit, state, today, index = 0, compact = false }: P
                 esta semana
               </span>
             </div>
-            <Link
-              to="/habitos/$habitId"
-              params={{ habitId: habit.id }}
-              className="inline-flex items-center gap-1 font-medium text-foreground/80 transition-colors hover:text-progress"
+            <button
+              type="button"
+              onClick={openDetail}
+              className="inline-flex cursor-pointer touch-manipulation items-center gap-1 font-medium text-foreground/80 transition-colors hover:text-progress"
             >
               Ver evolución <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </Link>
+            </button>
           </div>
         </>
       )}

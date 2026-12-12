@@ -83,11 +83,13 @@ export function BadgeNotificationProvider({ userId, children }: { userId: string
       prevSnapshotRef.current = stored;
     }
 
-    const { notices, nextSnapshot } = diffBadgeSnapshots(prevSnapshotRef.current, summary.badges);
+    const { notices, nextSnapshot, changed } = diffBadgeSnapshots(prevSnapshotRef.current, summary.badges);
+    if (changed) {
+      prevSnapshotRef.current = nextSnapshot;
+      writeBadgeSnapshot(userId, nextSnapshot);
+    }
     if (notices.length === 0) return;
 
-    prevSnapshotRef.current = nextSnapshot;
-    writeBadgeSnapshot(userId, nextSnapshot);
     setQueue((prev) => [...prev, ...notices]);
 
     if (!isBadgesPage) {

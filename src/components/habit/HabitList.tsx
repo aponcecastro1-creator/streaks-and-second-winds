@@ -9,29 +9,26 @@ interface Props {
   statesById: Map<string, HabitState>;
   today: string;
   compact: boolean;
+  onOpenDetail?: (habitId: string) => void;
 }
 
-export function HabitList({ habits, statesById, today, compact }: Props) {
+export function HabitList({ habits, statesById, today, compact, onOpenDetail }: Props) {
   const items = useRef(new Map<string, HTMLDivElement>());
   const previousPositions = useRef(new Map<string, DOMRect>());
 
   useLayoutEffect(() => {
     const nextPositions = new Map<string, DOMRect>();
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
     for (const habit of habits) {
       const node = items.current.get(habit.id);
       if (!node) continue;
-
       const rect = node.getBoundingClientRect();
       nextPositions.set(habit.id, rect);
       const previous = previousPositions.current.get(habit.id);
       if (!previous || reduceMotion) continue;
-
       const deltaX = previous.left - rect.left;
       const deltaY = previous.top - rect.top;
       if (Math.abs(deltaX) < 1 && Math.abs(deltaY) < 1) continue;
-
       node.animate(
         [
           { transform: `translate(${deltaX}px, ${deltaY}px)` },
@@ -40,7 +37,6 @@ export function HabitList({ habits, statesById, today, compact }: Props) {
         { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
       );
     }
-
     previousPositions.current = nextPositions;
   }, [habits, compact]);
 
@@ -49,7 +45,6 @@ export function HabitList({ habits, statesById, today, compact }: Props) {
       {habits.map((habit, index) => {
         const state = statesById.get(habit.id);
         if (!state) return null;
-
         return (
           <div
             key={habit.id}
@@ -60,7 +55,14 @@ export function HabitList({ habits, statesById, today, compact }: Props) {
             className="min-w-0"
             data-habit-id={habit.id}
           >
-            <HabitCard habit={habit} state={state} today={today} index={index} compact={compact} />
+            <HabitCard
+              habit={habit}
+              state={state}
+              today={today}
+              index={index}
+              compact={compact}
+              onOpenDetail={onOpenDetail}
+            />
           </div>
         );
       })}

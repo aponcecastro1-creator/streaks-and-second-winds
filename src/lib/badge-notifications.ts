@@ -47,14 +47,19 @@ export function buildBadgeSnapshot(badges: Badge[]): BadgeSnapshot {
 export function diffBadgeSnapshots(
   prev: BadgeSnapshot,
   badges: Badge[],
-): { notices: BadgeUnlockNotice[]; nextSnapshot: BadgeSnapshot } {
-  const nextSnapshot: BadgeSnapshot = { ...prev };
+): { notices: BadgeUnlockNotice[]; nextSnapshot: BadgeSnapshot; changed: boolean } {
+  const nextSnapshot: BadgeSnapshot = {};
   const notices: BadgeUnlockNotice[] = [];
+  let changed = Object.keys(prev).length !== badges.length;
 
   for (const badge of badges) {
     const prevRank = prev[badge.id] ?? -1;
     const currRank = badgeRankIndex(badge);
-    nextSnapshot[badge.id] = Math.max(prevRank, currRank);
+    nextSnapshot[badge.id] = currRank;
+
+    if (prev[badge.id] !== currRank) {
+      changed = true;
+    }
 
     if (currRank > prevRank) {
       const tier = TIERS[currRank] ?? "bronze";
@@ -69,7 +74,7 @@ export function diffBadgeSnapshots(
   }
 
   notices.sort((a, b) => TIERS.indexOf(b.tier) - TIERS.indexOf(a.tier));
-  return { notices, nextSnapshot };
+  return { notices, nextSnapshot, changed };
 }
 
 function snapshotKey(userId: string) {

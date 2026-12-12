@@ -43,12 +43,13 @@ describe("badge notifications", () => {
     ]);
   });
 
-  it("does not re-notify when temporarily losing and regaining the same rank", () => {
+  it("re-notifies when a badge is lost and earned again", () => {
     const initial = buildBadgeSnapshot(sampleBadges("bronze", 1));
     const dropped = diffBadgeSnapshots(initial, sampleBadges(null, 0));
+    expect(dropped.changed).toBe(true);
     expect(dropped.notices).toHaveLength(0);
 
     const restored = diffBadgeSnapshots(dropped.nextSnapshot, sampleBadges("bronze", 1));
-    expect(restored.notices).toHaveLength(0);
+    expect(restored.notices).toHaveLength(2);
   });
 });

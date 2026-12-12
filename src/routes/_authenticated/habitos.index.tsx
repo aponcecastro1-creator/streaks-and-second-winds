@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Clock, LayoutGrid, List, Plus, Scale } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { HabitDetailDialog } from "@/components/habit/HabitDetailModal";
 import { HabitFormDialog } from "@/components/habit/HabitFormDialog";
 import { HabitList } from "@/components/habit/HabitList";
 import { TugTrack } from "@/components/habit/TugTrack";
@@ -37,9 +38,10 @@ export const Route = createFileRoute("/_authenticated/habitos/")({
 export function HabitsView() {
   const { data: habits } = useSuspenseQuery(habitsQueryOptions());
   const { today, hoursLeft, minutesLeft } = useToday();
-  const navigate = useNavigate();
   const [compact, setCompact] = useState(false);
   const [filter, setFilter] = useState<HabitFilter>("all");
+  const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -82,6 +84,16 @@ export function HabitsView() {
     () => filterHabits(orderedHabits, filter, (habit) => statesById.get(habit.id)?.phase.key === "established"),
     [orderedHabits, filter, statesById],
   );
+
+  const detailHabit = useMemo(
+    () => habits.find((h) => h.id === detailHabitId) ?? null,
+    [habits, detailHabitId],
+  );
+
+  const openDetail = (habitId: string) => {
+    setDetailHabitId(habitId);
+    setDetailOpen(true);
+  };
 
   const filters: { key: HabitFilter; label: string; count: number }[] = [
     { key: "all", label: "Todos", count: habits.length },
@@ -186,9 +198,14 @@ export function HabitsView() {
                 {compact ? "Vista normal" : "Vista compacta"}
               </Button>
             </div>
-
             {visibleHabits.length > 0 ? (
-              <HabitList habits={visibleHabits} statesById={statesById} today={today} compact={compact} />
+              <HabitList
+                habits={visibleHabits}
+                statesById={statesById}
+                today={today}
+                compact={compact}
+                onOpenDetail={openDetail}
+              />
             ) : (
               <div className="py-12 text-center" role="status">
                 <p className="font-semibold">
@@ -219,9 +236,14 @@ export function HabitsView() {
               <Plus className="h-6 w-6" />
             </Button>
           }
-          onCreated={(id) => navigate({ to: "/habitos/$habitId", params: { habitId: id } })}
         />
       </div>
+
+      <HabitDetailDialog
+        habit={detailHabit}
+        open={detailOpen && Boolean(detailHabit)}
+        onOpenChange={setDetailOpen}
+      />
     </div>
   );
 }
