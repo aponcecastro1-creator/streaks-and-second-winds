@@ -14,68 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      finance_settings: {
-        Row: {
-          currency_symbol: string
-          daily_budget: number
-          id: string
-          monthly_savings_goal: number
-          updated_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          currency_symbol?: string
-          daily_budget?: number
-          id?: string
-          monthly_savings_goal?: number
-          updated_at?: string
-          user_id?: string
-        }
-        Update: {
-          currency_symbol?: string
-          daily_budget?: number
-          id?: string
-          monthly_savings_goal?: number
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      finance_transactions: {
-        Row: {
-          amount: number
-          category: string
-          created_at: string
-          description: string
-          id: string
-          transaction_date: string
-          type: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount: number
-          category: string
-          created_at?: string
-          description?: string
-          id?: string
-          transaction_date?: string
-          type: string
-          user_id?: string
-        }
-        Update: {
-          amount?: number
-          category?: string
-          created_at?: string
-          description?: string
-          id?: string
-          transaction_date?: string
-          type?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       focus_sessions: {
         Row: {
           completed_at: string

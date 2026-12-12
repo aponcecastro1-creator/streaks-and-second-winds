@@ -36,7 +36,6 @@ function AuthenticatedLayout() {
   const isMainMenu =
     normalized === "/habitos" ||
     normalized === "/tiempo" ||
-    normalized === "/finanzas" ||
     normalized === "/insignias";
 
   if (isMainMenu) {
