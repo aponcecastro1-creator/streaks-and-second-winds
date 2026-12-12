@@ -1,15 +1,16 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Clock, LayoutGrid, List, Plus, Scale } from "lucide-react";
+import { Clock, LayoutGrid, List, Plus, Scale, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { HabitDetailDialog } from "@/components/habit/HabitDetailModal";
 import { HabitFormDialog } from "@/components/habit/HabitFormDialog";
 import { HabitList } from "@/components/habit/HabitList";
+import { HabitTrashDialog } from "@/components/habit/HabitTrashDialog";
 import { TugTrack } from "@/components/habit/TugTrack";
 import { Button } from "@/components/ui/button";
 import { computeHabitState } from "@/lib/habit-engine";
 import { filterHabits, sortHabitsForToday, type HabitFilter } from "@/lib/habit-list";
-import { habitsQueryOptions } from "@/lib/habits-api";
+import { habitsQueryOptions, habitTrashQueryOptions } from "@/lib/habits-api";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,7 @@ export const Route = createFileRoute("/_authenticated/habitos/")({
 
 export function HabitsView() {
   const { data: habits } = useSuspenseQuery(habitsQueryOptions());
+  const { data: trash = [] } = useQuery(habitTrashQueryOptions());
   const { today, hoursLeft, minutesLeft } = useToday();
   const [compact, setCompact] = useState(false);
   const [filter, setFilter] = useState<HabitFilter>("all");
@@ -114,10 +116,31 @@ export function HabitsView() {
   return (
     <div className="relative flex min-h-full flex-col">
       <main className="mx-auto w-full max-w-5xl flex-1 overflow-x-clip px-4 pb-24 pt-5 sm:px-6 sm:pt-7">
-        <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
-          <Scale className="h-5 w-5 shrink-0 text-progress sm:h-6 sm:w-6" />
-          <span className="truncate">Tus hábitos</span>
-        </h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+            <Scale className="h-5 w-5 shrink-0 text-progress sm:h-6 sm:w-6" />
+            <span className="truncate">Tus hábitos</span>
+          </h1>
+          <HabitTrashDialog
+            trigger={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={trash.length > 0 ? `Papelera (${trash.length})` : "Papelera"}
+                className="shrink-0 gap-1.5"
+              >
+                <Trash2 className="h-4 w-4 text-muted-foreground" />
+                <span>Papelera</span>
+                {trash.length > 0 && (
+                  <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                    {trash.length}
+                  </span>
+                )}
+              </Button>
+            }
+          />
+        </div>
 
         {habits.length > 0 && (
           <div className="mt-4">

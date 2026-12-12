@@ -12,7 +12,6 @@ export type FocusSessionRow = Database["public"]["Tables"]["focus_sessions"]["Ro
 const CACHE_PREFIX = "balance:offline:habits:";
 const FOCUS_CACHE_PREFIX = "balance:offline:focus:";
 const QUEUE_PREFIX = "balance:offline:queue:";
-
 const VALID_MUTATION_TYPES = new Set<string>([
   "createHabit",
   "updateHabit",
@@ -168,7 +167,6 @@ export function createHabitOffline(
     created_at: createdAt,
     habit_checks: [],
   };
-
   const habits = [...readOfflineHabits(userId), habit];
   saveOfflineHabits(userId, habits);
 
@@ -184,8 +182,54 @@ export function createHabitOffline(
   });
   saveOfflineQueue(userId, queue);
   notifyOfflineQueued();
-
   return habit;
+}
+
+export function restoreHabitOffline(userId: string, source: HabitWithChecks): HabitWithChecks {
+  const localId = uid();
+  const checkDates = Array.from(new Set(source.habit_checks.map((c) => c.check_date)));
+  const values: HabitFormValues = {
+    name: source.name,
+    identity_label: source.identity_label,
+    counterpart_label: source.counterpart_label,
+    goal_days: source.goal_days,
+    icon: source.icon,
+    consequences: source.consequences,
+  };
+  const restored: HabitWithChecks = {
+    id: localId,
+    user_id: userId,
+    ...values,
+    start_date: source.start_date,
+    created_at: source.created_at,
+    habit_checks: checkDates.map((check_date) => ({ check_date })),
+  };
+
+  const habits = [...readOfflineHabits(userId), restored];
+  saveOfflineHabits(userId, habits);
+
+  const queue = readOfflineQueue(userId);
+  queue.push({
+    id: uid(),
+    type: "createHabit",
+    localId,
+    values,
+    start_date: source.start_date,
+    created_at: source.created_at,
+    user_id: userId,
+  });
+  for (const date of checkDates) {
+    queue.push({
+      id: uid(),
+      type: "toggleCheck",
+      habitId: localId,
+      date,
+      nextChecked: true,
+    });
+  }
+  saveOfflineQueue(userId, queue);
+  notifyOfflineQueued();
+  return restored;
 }
 
 export function updateHabitOffline(userId: string, habitId: string, values: HabitFormValues): void {
@@ -236,7 +280,6 @@ export function deleteHabitOffline(userId: string, habitId: string): void {
   if (!wasCreatedOffline) {
     queue.push({ id: uid(), type: "deleteHabit", habitId });
   }
-
   saveOfflineQueue(userId, queue);
   notifyOfflineQueued();
 }
@@ -286,7 +329,6 @@ export function createFocusSessionOffline(
     label: input.label,
     completed_at: completedAt,
   };
-
   const sessions = [session, ...readOfflineFocusSessions(userId)];
   saveOfflineFocusSessions(userId, sessions);
 
@@ -304,7 +346,6 @@ export function createFocusSessionOffline(
   });
   saveOfflineQueue(userId, queue);
   notifyOfflineQueued();
-
   return session;
 }
 
@@ -321,11 +362,9 @@ export function deleteFocusSessionOffline(userId: string, sessionId: string): vo
     if (op.type === "deleteFocusSession") return op.sessionId !== sessionId;
     return true;
   });
-
   if (!wasCreatedOffline) {
     queue.push({ id: uid(), type: "deleteFocusSession", sessionId });
   }
-
   saveOfflineQueue(userId, queue);
   notifyOfflineQueued();
 }

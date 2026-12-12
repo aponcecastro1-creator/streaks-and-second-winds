@@ -276,7 +276,9 @@ export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
     try {
       onOpenChange(false);
       await del.mutateAsync(habit.id);
-      toast("Hábito eliminado");
+      toast("Hábito movido a la papelera", {
+        description: "Puedes restablecerlo desde Papelera con todo su avance.",
+      });
     } catch {
       toast.error("No se pudo eliminar.");
     }
@@ -344,15 +346,15 @@ export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>¿Eliminar "{habit.name}"?</AlertDialogTitle>
+                    <AlertDialogTitle>¿Mover "{habit.name}" a la papelera?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      Se borrará todo su historial. Esta acción no se puede deshacer.
+                      Podrás restablecerlo más adelante con su fecha de inicio y días marcados desde la papelera.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancelar</AlertDialogCancel>
                     <AlertDialogAction onClick={onDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                      Eliminar
+                      Mover a papelera
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>

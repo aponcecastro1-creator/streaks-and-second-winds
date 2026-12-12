@@ -4,11 +4,19 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { localToday } from "./habit-engine";
 import {
+  clearHabitTrash,
+  pushHabitToTrash,
+  readHabitTrash,
+  removeHabitFromTrash,
+  type DeletedHabitEntry,
+} from "./habit-trash";
+import {
   createHabitOffline,
   deleteHabitOffline,
   getCurrentUserId,
   isOfflineOrNetworkError,
   readOfflineHabits,
+  restoreHabitOffline,
   saveOfflineHabits,
   syncOfflineQueue,
   toggleCheckOffline,
@@ -35,7 +43,6 @@ export const habitsQueryOptions = () =>
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         return userId ? readOfflineHabits(userId) : [];
       }
-
       try {
         await syncOfflineQueue();
         const { data, error } = await supabase
@@ -53,6 +60,16 @@ export const habitsQueryOptions = () =>
         throw error;
       }
     },
+  });
+
+export const habitTrashQueryOptions = () =>
+  queryOptions({
+    queryKey: ["habits-trash"],
+    queryFn: async (): Promise<DeletedHabitEntry[]> => {
+      const userId = await getCurrentUserId();
+      return userId ? readHabitTrash(userId) : [];
+    },
+    staleTime: Infinity,
   });
 
 export function useCreateHabit() {
@@ -163,11 +180,21 @@ export function useDeleteHabit() {
   return useMutation({
     mutationFn: async (id: string) => {
       const userId = await getCurrentUserId();
+      const snapshot =
+        qc.getQueryData<HabitWithChecks[]>(["habits"])?.find((h) => h.id === id) ??
+        (userId ? readOfflineHabits(userId).find((h) => h.id === id) : undefined);
+
+      const archiveToTrash = () => {
+        if (!userId || !snapshot) return;
+        const nextTrash = pushHabitToTrash(userId, snapshot);
+        qc.setQueryData<DeletedHabitEntry[]>(["habits-trash"], nextTrash);
+      };
 
       const runOffline = () => {
         if (!userId) throw new Error("Sin sesión local");
         deleteHabitOffline(userId, id);
         qc.setQueryData<HabitWithChecks[]>(["habits"], (old) => old?.filter((h) => h.id !== id));
+        archiveToTrash();
       };
 
       if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -183,6 +210,7 @@ export function useDeleteHabit() {
           const next = qc.getQueryData<HabitWithChecks[]>(["habits"]);
           if (next) saveOfflineHabits(userId, next);
         }
+        archiveToTrash();
       } catch (error) {
         if (userId && isOfflineOrNetworkError(error)) {
           runOffline();
@@ -195,6 +223,105 @@ export function useDeleteHabit() {
       if (typeof navigator === "undefined" || navigator.onLine) {
         void qc.invalidateQueries({ queryKey: ["habits"] });
       }
+    },
+  });
+}
+
+export function useRestoreHabit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (entry: DeletedHabitEntry) => {
+      const userId = await getCurrentUserId();
+      if (!userId) throw new Error("Sin sesión local");
+
+      const checkDates = Array.from(new Set(entry.habit.habit_checks.map((c) => c.check_date)));
+
+      const finalizeRestore = (restored: HabitWithChecks) => {
+        qc.setQueryData<HabitWithChecks[]>(["habits"], (old) => {
+          const list = old ?? [];
+          return list.some((h) => h.id === restored.id) ? list : [...list, restored];
+        });
+        const nextHabits = qc.getQueryData<HabitWithChecks[]>(["habits"]);
+        if (nextHabits) saveOfflineHabits(userId, nextHabits);
+        const nextTrash = removeHabitFromTrash(userId, entry.trashId);
+        qc.setQueryData<DeletedHabitEntry[]>(["habits-trash"], nextTrash);
+        return restored;
+      };
+
+      const runOffline = () => {
+        const restored = restoreHabitOffline(userId, entry.habit);
+        return finalizeRestore(restored);
+      };
+
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        return runOffline();
+      }
+
+      try {
+        const { data, error } = await supabase
+          .from("habits")
+          .insert({
+            name: entry.habit.name,
+            identity_label: entry.habit.identity_label,
+            counterpart_label: entry.habit.counterpart_label,
+            goal_days: entry.habit.goal_days,
+            icon: entry.habit.icon,
+            consequences: entry.habit.consequences,
+            start_date: entry.habit.start_date,
+            created_at: entry.habit.created_at,
+          })
+          .select("*")
+          .single();
+        if (error) throw error;
+
+        const createdRow = data as HabitRow;
+        if (checkDates.length > 0) {
+          const { error: checksError } = await supabase
+            .from("habit_checks")
+            .insert(checkDates.map((check_date) => ({ habit_id: createdRow.id, check_date })));
+          if (checksError) throw checksError;
+        }
+
+        const restored: HabitWithChecks = {
+          ...createdRow,
+          habit_checks: checkDates.map((check_date) => ({ check_date })),
+        };
+        return finalizeRestore(restored);
+      } catch (error) {
+        if (isOfflineOrNetworkError(error)) {
+          return runOffline();
+        }
+        throw error;
+      }
+    },
+    onSuccess: () => {
+      if (typeof navigator === "undefined" || navigator.onLine) {
+        void qc.invalidateQueries({ queryKey: ["habits"] });
+      }
+    },
+  });
+}
+
+export function useRemoveTrashHabit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (trashId: string) => {
+      const userId = await getCurrentUserId();
+      if (!userId) return;
+      const nextTrash = removeHabitFromTrash(userId, trashId);
+      qc.setQueryData<DeletedHabitEntry[]>(["habits-trash"], nextTrash);
+    },
+  });
+}
+
+export function useClearHabitTrash() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const userId = await getCurrentUserId();
+      if (!userId) return;
+      const nextTrash = clearHabitTrash(userId);
+      qc.setQueryData<DeletedHabitEntry[]>(["habits-trash"], nextTrash);
     },
   });
 }
