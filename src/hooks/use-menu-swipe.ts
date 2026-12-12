@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { menuSwipeDestination } from "@/lib/menu-swipe";
 import { menuTransition } from "@/lib/menu-transition";
 
-const MAIN_MENUS = new Set(["/habitos", "/tiempo", "/calendario", "/misiones"]);
+const MAIN_MENUS = new Set(["/habitos", "/tiempo", "/insignias"]);
 const excluded = 'input, textarea, select, [role="slider"], [role="dialog"], [role="listbox"], [data-no-swipe], [contenteditable="true"]';
 
 function hasOpenDialog() {

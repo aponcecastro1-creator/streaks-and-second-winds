@@ -1,12 +1,11 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Suspense, useEffect, useLayoutEffect, useRef, type MouseEvent, type TouchEvent } from "react";
-import { CalendarView } from "@/routes/_authenticated/calendario";
 import { HabitsView } from "@/routes/_authenticated/habitos.index";
-import { MissionsView } from "@/routes/_authenticated/misiones";
+import { BadgesView } from "@/routes/_authenticated/insignias";
 import { TimeView } from "@/routes/_authenticated/tiempo";
 
-const MENU_ROUTES = ["/habitos", "/tiempo", "/calendario", "/misiones"] as const;
-type MenuIndex = 0 | 1 | 2 | 3;
+const MENU_ROUTES = ["/habitos", "/tiempo", "/insignias"] as const;
+type MenuIndex = 0 | 1 | 2;
 
 const EXCLUDED =
   'input, textarea, select, [role="slider"], [role="dialog"], [role="listbox"], [data-no-swipe], [contenteditable="true"]';
@@ -32,8 +31,7 @@ function prefersReducedMotion(): boolean {
 function getMenuIndex(pathname: string): MenuIndex {
   const normalized = pathname.replace(/\/$/, "");
   if (normalized === "/tiempo") return 1;
-  if (normalized === "/calendario") return 2;
-  if (normalized === "/misiones") return 3;
+  if (normalized === "/insignias") return 2;
   return 0;
 }
 
@@ -54,6 +52,7 @@ export function MenuPager() {
   const trackRef = useRef<HTMLDivElement>(null);
   const firstPaint = useRef(true);
   const suppressClickUntil = useRef(0);
+
   const gesture = useRef<{
     startX: number;
     startY: number;
@@ -127,8 +126,8 @@ export function MenuPager() {
     }
 
     if (g.axis !== "horizontal") return;
-    g.lastDx = dx;
 
+    g.lastDx = dx;
     const viewport = viewportRef.current;
     const track = trackRef.current;
     if (!viewport || !track) return;
@@ -154,12 +153,13 @@ export function MenuPager() {
     if (!g || g.axis !== "horizontal") return;
 
     suppressClickUntil.current = Date.now() + 350;
+
     const width = viewportRef.current?.clientWidth || window.innerWidth;
     const elapsed = Math.max(1, performance.now() - g.startTime);
     const velocity = g.lastDx / elapsed;
 
     let targetIndex: MenuIndex = g.baseIndex;
-    if (g.baseIndex < 3 && (g.lastDx < -width * 0.28 || velocity < -0.35)) {
+    if (g.baseIndex < 2 && (g.lastDx < -width * 0.28 || velocity < -0.35)) {
       targetIndex = (g.baseIndex + 1) as MenuIndex;
     } else if (g.baseIndex > 0 && (g.lastDx > width * 0.28 || velocity > 0.35)) {
       targetIndex = (g.baseIndex - 1) as MenuIndex;
@@ -187,25 +187,20 @@ export function MenuPager() {
       onTouchCancelCapture={finishGesture}
       onClickCapture={onClickCapture}
     >
-      <div ref={trackRef} className="flex h-full w-[400%] will-change-transform">
-        <div className="h-full w-1/4 shrink-0 overflow-y-auto overscroll-y-contain">
+      <div ref={trackRef} className="flex h-full w-[300%] will-change-transform">
+        <div className="h-full w-1/3 shrink-0 overflow-y-auto overscroll-y-contain">
           <Suspense fallback={<PagerFallback />}>
             <HabitsView />
           </Suspense>
         </div>
-        <div className="h-full w-1/4 shrink-0 overflow-y-auto overscroll-y-contain">
+        <div className="h-full w-1/3 shrink-0 overflow-y-auto overscroll-y-contain">
           <Suspense fallback={<PagerFallback />}>
             <TimeView />
           </Suspense>
         </div>
-        <div className="h-full w-1/4 shrink-0 overflow-y-auto overscroll-y-contain">
+        <div className="h-full w-1/3 shrink-0 overflow-y-auto overscroll-y-contain">
           <Suspense fallback={<PagerFallback />}>
-            <CalendarView />
-          </Suspense>
-        </div>
-        <div className="h-full w-1/4 shrink-0 overflow-y-auto overscroll-y-contain">
-          <Suspense fallback={<PagerFallback />}>
-            <MissionsView />
+            <BadgesView />
           </Suspense>
         </div>
       </div>

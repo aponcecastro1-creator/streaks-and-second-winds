@@ -1,18 +1,23 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, LockKeyhole } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Award, Check, LockKeyhole } from "lucide-react";
 import { useMemo, useState } from "react";
 import { BadgeMedallion } from "@/components/badges/BadgeMedallion";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { inspectBadge } from "@/lib/badge-inspector";
 import { computeBadges, TIER_LABEL, TIERS, type Badge, type Tier } from "@/lib/badges-engine";
+import { focusSessionsQueryOptions } from "@/lib/focus-api";
 import { habitsQueryOptions } from "@/lib/habits-api";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/insignias")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(habitsQueryOptions()),
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(habitsQueryOptions()),
+      context.queryClient.ensureQueryData(focusSessionsQueryOptions()),
+    ]),
   head: () => ({
     meta: [
       { title: "Insignias — Balance" },
@@ -33,10 +38,12 @@ const TIER_STYLE: Record<Tier, string> = {
   onyx: "medal-onyx medal-chip",
 };
 
-type Filter = "all" | "progress" | "unlocked" | "epic";
+type Filter = "all" | "habits" | "focus" | "progress" | "unlocked" | "epic";
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "Todas" },
+  { key: "habits", label: "Hábitos" },
+  { key: "focus", label: "Tiempo" },
   { key: "progress", label: "En curso" },
   { key: "unlocked", label: "Desbloqueadas" },
   { key: "epic", label: "Momentos épicos" },
@@ -48,6 +55,7 @@ function badgeTier(b: Badge): Tier | null {
 
 export function BadgesView() {
   const { data: habits } = useSuspenseQuery(habitsQueryOptions());
+  const { data: sessions } = useSuspenseQuery(focusSessionsQueryOptions());
   const { today } = useToday();
   const [filter, setFilter] = useState<Filter>("all");
 
@@ -55,16 +63,26 @@ export function BadgesView() {
     () =>
       computeBadges(
         habits.map((h) => ({
+          id: h.id,
           startDate: h.start_date,
           goalDays: h.goal_days,
           checkDates: h.habit_checks.map((c) => c.check_date),
         })),
         today,
+        sessions.map((s) => ({
+          id: s.id,
+          habitId: s.habit_id,
+          durationSeconds: s.duration_seconds,
+          completedAt: s.completed_at,
+          mode: s.mode,
+        })),
       ),
-    [habits, today],
+    [habits, sessions, today],
   );
 
   const shown = summary.badges.filter((b) => {
+    if (filter === "habits") return b.category === "habits";
+    if (filter === "focus") return b.category === "focus";
     if (filter === "epic") return b.kind === "epic";
     if (filter === "unlocked") return badgeTier(b) !== null;
     if (filter === "progress") return b.kind === "progressive" && b.next !== null;
@@ -72,23 +90,19 @@ export function BadgesView() {
   });
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-24 pt-6 sm:px-6 sm:pt-8">
-      <Link
-        to="/habitos"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4 shrink-0" /> Volver a Mis hábitos
-      </Link>
-
-      <section className="mt-4 overflow-hidden border-b border-primary/25 pb-6 text-foreground">
+    <main className="mx-auto max-w-5xl px-4 pb-24 pt-5 sm:px-6 sm:pt-7">
+      <section className="overflow-hidden border-b border-primary/25 pb-5 text-foreground">
         <p className="font-mono text-xs uppercase text-primary">// registro de servicio</p>
-        <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Insignias</h1>
+        <h1 className="mt-1.5 flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+          <Award className="h-5 w-5 shrink-0 text-progress sm:h-6 sm:w-6" />
+          <span className="truncate">Insignias</span>
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {summary.unlocked} de {summary.total} insignias desbloqueadas. Cada marca reescribe tu realidad.
+          {summary.unlocked} de {summary.total} insignias desbloqueadas. Cada marca y cada minuto reescriben tu realidad.
         </p>
       </section>
 
-      <div className="mt-6 flex gap-2 overflow-x-auto pb-1" role="tablist">
+      <div className="mt-5 flex gap-2 overflow-x-auto pb-1" role="tablist">
         {FILTERS.map((f) => (
           <Button
             key={f.key}
@@ -110,7 +124,9 @@ export function BadgesView() {
         {shown.map((b) => (
           <BadgeCard key={b.id} badge={b} />
         ))}
-        {shown.length === 0 && <p className="text-sm text-muted-foreground">Nada por aquí todavía. Sigue marcando.</p>}
+        {shown.length === 0 && (
+          <p className="text-sm text-muted-foreground">Nada por aquí todavía. Sigue marcando o registrando sesiones de enfoque.</p>
+        )}
       </div>
     </main>
   );
@@ -196,7 +212,7 @@ function BadgeCard({ badge }: { badge: Badge }) {
         <div className="mt-3">
           <Progress value={(badge.progress.value / badge.progress.target) * 100} />
           <p className="mt-1 text-xs text-muted-foreground">
-            {badge.progress.value} / {badge.progress.target} días
+            {badge.progress.value} / {badge.progress.target} {badge.progress.unit ?? "días"}
           </p>
         </div>
       ) : null}

@@ -1,11 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, Scale, Target, Timer } from "lucide-react";
+import { Award, Scale, Timer } from "lucide-react";
 
 const ITEMS = [
   { to: "/habitos", label: "Hábitos", icon: Scale },
   { to: "/tiempo", label: "Tiempo", icon: Timer },
-  { to: "/calendario", label: "Calendario", icon: CalendarDays },
-  { to: "/misiones", label: "Misiones", icon: Target },
+  { to: "/insignias", label: "Insignias", icon: Award },
 ] as const;
 
 export function MobileBottomNav() {
@@ -14,7 +13,7 @@ export function MobileBottomNav() {
       aria-label="Navegación móvil"
       className="z-30 shrink-0 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
     >
-      <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
+      <div className="grid grid-cols-3 gap-1 px-2 py-1.5">
         {ITEMS.map((item) => {
           const Icon = item.icon;
           return (

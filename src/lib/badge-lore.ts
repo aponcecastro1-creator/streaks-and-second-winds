@@ -1,10 +1,9 @@
 import type { ProgressiveBadge, Tier } from "./badges-engine";
 
-/** Presentation-only narratives: achievement rules stay in the badge engine. */
 const LORE_BY_RANK: Record<string, Record<Tier, string>> = {
   spoon: {
-    bronze: "«Empiezas a notar la distorsión. Las reglas del entorno no son tan rígidas como creías».",
-    silver: "«No intentes doblar la cuchara. Comprende la verdad: no hay cuchara».",
+    bronze: "«Comprendes la verdad: la cuchara no existe. Empiezas a doblar tu inercia».",
+    silver: "«Tu concentración corta el ruido del sistema durante semanas enteras».",
     gold: "«No doblas la cuchara; te doblas a ti mismo. La realidad cede ante tu voluntad».",
     onyx: "«Ya no existe cuchara ni límite. El código responde enteramente a tu presencia».",
   },
@@ -31,6 +30,24 @@ const LORE_BY_RANK: Record<string, Record<Tier, string>> = {
     silver: "«Ya sé kung-fu». Incorporas nuevas identidades al sistema.",
     gold: "«Sobrescribiendo limitaciones biológicas a velocidad cuántica».",
     onyx: "«Biblioteca neuronal ilimitada. Aprendes lo que decides ser».",
+  },
+  overclock: {
+    bronze: "«Tu percepción del reloj empieza a separarse de la simulación».",
+    silver: "«Diez horas fuera del ruido. El tiempo empieza a estirarse a tu favor».",
+    gold: "«Operas en cámara lenta mientras el resto corre sin dirección».",
+    onyx: "«Has detenido el reloj del sistema. Una hora tuya vale por un día entero».",
+  },
+  operator: {
+    bronze: "«Primeras inmersiones estables. La conexión con el operador responde».",
+    silver: "«Entras y sales del Constructo sin perder la señal ni un segundo».",
+    gold: "«Cada bloque conectado refuerza la red neuronal de tu disciplina».",
+    onyx: "«Conexión permanente. No necesitas desconectarte para mantener el control».",
+  },
+  uplink: {
+    bronze: "«Descubres que el tiempo concentrado inclina la balanza real».",
+    silver: "«Tu foco deja de ser abstracto: alimenta directamente tu identidad».",
+    gold: "«Hábito y concentración laten en un mismo circuito de alta tensión».",
+    onyx: "«Fusión perfecta entre acción y presencia. Cada minuto esculpe quién eres».",
   },
 };
 

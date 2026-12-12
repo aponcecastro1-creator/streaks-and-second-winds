@@ -12,9 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AuthenticatedCalendarioRouteImport } from './routes/_authenticated/calendario'
 import { Route as AuthenticatedInsigniasRouteImport } from './routes/_authenticated/insignias'
-import { Route as AuthenticatedMisionesRouteImport } from './routes/_authenticated/misiones'
 import { Route as AuthenticatedTiempoRouteImport } from './routes/_authenticated/tiempo'
 import { Route as AuthenticatedHabitosIndexRouteImport } from './routes/_authenticated/habitos.index'
 import { Route as AuthenticatedHabitosHabitIdRouteImport } from './routes/_authenticated/habitos.$habitId'
@@ -33,19 +31,9 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedCalendarioRoute = AuthenticatedCalendarioRouteImport.update({
-  id: '/calendario',
-  path: '/calendario',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedInsigniasRoute = AuthenticatedInsigniasRouteImport.update({
   id: '/insignias',
   path: '/insignias',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedMisionesRoute = AuthenticatedMisionesRouteImport.update({
-  id: '/misiones',
-  path: '/misiones',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedTiempoRoute = AuthenticatedTiempoRouteImport.update({
@@ -69,9 +57,7 @@ const AuthenticatedHabitosHabitIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/calendario': typeof AuthenticatedCalendarioRoute
   '/insignias': typeof AuthenticatedInsigniasRoute
-  '/misiones': typeof AuthenticatedMisionesRoute
   '/tiempo': typeof AuthenticatedTiempoRoute
   '/habitos/$habitId': typeof AuthenticatedHabitosHabitIdRoute
   '/habitos/': typeof AuthenticatedHabitosIndexRoute
@@ -79,9 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/calendario': typeof AuthenticatedCalendarioRoute
   '/insignias': typeof AuthenticatedInsigniasRoute
-  '/misiones': typeof AuthenticatedMisionesRoute
   '/tiempo': typeof AuthenticatedTiempoRoute
   '/habitos/$habitId': typeof AuthenticatedHabitosHabitIdRoute
   '/habitos': typeof AuthenticatedHabitosIndexRoute
@@ -91,9 +75,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
-  '/_authenticated/calendario': typeof AuthenticatedCalendarioRoute
   '/_authenticated/insignias': typeof AuthenticatedInsigniasRoute
-  '/_authenticated/misiones': typeof AuthenticatedMisionesRoute
   '/_authenticated/tiempo': typeof AuthenticatedTiempoRoute
   '/_authenticated/habitos/$habitId': typeof AuthenticatedHabitosHabitIdRoute
   '/_authenticated/habitos/': typeof AuthenticatedHabitosIndexRoute
@@ -101,32 +83,16 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
-    | '/auth'
-    | '/calendario'
-    | '/insignias'
-    | '/misiones'
-    | '/tiempo'
-    | '/habitos/$habitId'
-    | '/habitos/'
+    '/' | '/auth' | '/insignias' | '/tiempo' | '/habitos/$habitId' | '/habitos/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
-    | '/auth'
-    | '/calendario'
-    | '/insignias'
-    | '/misiones'
-    | '/tiempo'
-    | '/habitos/$habitId'
-    | '/habitos'
+    '/' | '/auth' | '/insignias' | '/tiempo' | '/habitos/$habitId' | '/habitos'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
-    | '/_authenticated/calendario'
     | '/_authenticated/insignias'
-    | '/_authenticated/misiones'
     | '/_authenticated/tiempo'
     | '/_authenticated/habitos/$habitId'
     | '/_authenticated/habitos/'
@@ -161,25 +127,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/calendario': {
-      id: '/_authenticated/calendario'
-      path: '/calendario'
-      fullPath: '/calendario'
-      preLoaderRoute: typeof AuthenticatedCalendarioRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/insignias': {
       id: '/_authenticated/insignias'
       path: '/insignias'
       fullPath: '/insignias'
       preLoaderRoute: typeof AuthenticatedInsigniasRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/misiones': {
-      id: '/_authenticated/misiones'
-      path: '/misiones'
-      fullPath: '/misiones'
-      preLoaderRoute: typeof AuthenticatedMisionesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/tiempo': {
@@ -207,18 +159,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
-  AuthenticatedCalendarioRoute: typeof AuthenticatedCalendarioRoute
   AuthenticatedInsigniasRoute: typeof AuthenticatedInsigniasRoute
-  AuthenticatedMisionesRoute: typeof AuthenticatedMisionesRoute
   AuthenticatedTiempoRoute: typeof AuthenticatedTiempoRoute
   AuthenticatedHabitosHabitIdRoute: typeof AuthenticatedHabitosHabitIdRoute
   AuthenticatedHabitosIndexRoute: typeof AuthenticatedHabitosIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedCalendarioRoute: AuthenticatedCalendarioRoute,
   AuthenticatedInsigniasRoute: AuthenticatedInsigniasRoute,
-  AuthenticatedMisionesRoute: AuthenticatedMisionesRoute,
   AuthenticatedTiempoRoute: AuthenticatedTiempoRoute,
   AuthenticatedHabitosHabitIdRoute: AuthenticatedHabitosHabitIdRoute,
   AuthenticatedHabitosIndexRoute: AuthenticatedHabitosIndexRoute,

@@ -1,5 +1,4 @@
-const MENU_ORDER = ["/habitos", "/tiempo", "/calendario", "/misiones"] as const;
-
+const MENU_ORDER = ["/habitos", "/tiempo", "/insignias"] as const;
 export type MenuPath = (typeof MENU_ORDER)[number];
 
 /** Only deliberate horizontal gestures on the main menus switch pages. */

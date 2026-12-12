@@ -1,10 +1,12 @@
 /**
  * Badge engine ("Matrix" themed, Gears of War 3 style tiers).
- * Derived from habit states on every read, like the balance itself: nothing is stored.
+ * Derived from habit states & focus sessions on every read: nothing is stored.
  */
-import { computeHabitState, type HabitState, type ISODate } from "./habit-engine";
+import { computeHabitState, localToday, type HabitState, type ISODate } from "./habit-engine";
 
 export type Tier = "bronze" | "silver" | "gold" | "onyx";
+export type BadgeCategory = "habits" | "focus";
+
 export const TIERS: Tier[] = ["bronze", "silver", "gold", "onyx"];
 export const TIER_LABEL: Record<Tier, string> = {
   bronze: "Bronce",
@@ -20,9 +22,16 @@ export const TIER_RANK: Record<Tier, string> = {
 };
 
 export interface BadgeHabitInput {
+  id?: string;
   startDate: ISODate;
   goalDays: number;
   checkDates: ISODate[];
+}
+
+export interface BadgeFocusSessionInput {
+  habitId: string | null;
+  durationSeconds: number;
+  completedAt: string;
 }
 
 interface Computed {
@@ -32,6 +41,7 @@ interface Computed {
 
 export interface ProgressiveBadge {
   kind: "progressive";
+  category: BadgeCategory;
   id: string;
   name: string;
   lore: string;
@@ -47,6 +57,7 @@ export interface ProgressiveBadge {
 
 export interface EpicBadge {
   kind: "epic";
+  category: BadgeCategory;
   id: string;
   name: string;
   lore: string;
@@ -55,7 +66,7 @@ export interface EpicBadge {
   /** Times earned (multiplier). 0 = locked. */
   count: number;
   /** Optional progress toward the first unlock. */
-  progress?: { value: number; target: number };
+  progress?: { value: number; target: number; unit?: string };
 }
 
 export type Badge = ProgressiveBadge | EpicBadge;
@@ -89,7 +100,17 @@ function reachedGoal(c: Computed): boolean {
   return c.state.points.some((p) => p.value >= c.state.goal);
 }
 
-export function computeBadges(habits: BadgeHabitInput[], today: ISODate): BadgeSummary {
+function sessionLocalDate(completedAt: string): ISODate | null {
+  const d = new Date(completedAt);
+  if (Number.isNaN(d.getTime())) return null;
+  return localToday(d);
+}
+
+export function computeBadges(
+  habits: BadgeHabitInput[],
+  today: ISODate,
+  focusSessions: BadgeFocusSessionInput[] = [],
+): BadgeSummary {
   const computed: Computed[] = habits.map((habit) => ({
     habit,
     state: computeHabitState({ ...habit, today }),
@@ -121,7 +142,12 @@ export function computeBadges(habits: BadgeHabitInput[], today: ISODate): BadgeS
 
   // Per-day maps for multi-habit badges.
   const byDay = new Map<ISODate, { active: number; checked: number; consolidated: number }>();
+  const checksByHabitId = new Map<string, Set<ISODate>>();
+
   for (const c of computed) {
+    if (c.habit.id) {
+      checksByHabitId.set(c.habit.id, new Set(c.habit.checkDates));
+    }
     for (const p of c.state.points) {
       const d = byDay.get(p.date) ?? { active: 0, checked: 0, consolidated: 0 };
       d.active++;
@@ -137,9 +163,39 @@ export function computeBadges(habits: BadgeHabitInput[], today: ISODate): BadgeS
     if (d.consolidated >= 3) architectDays++;
   }
 
+  // Focus time metrics
+  const validSessions = focusSessions.filter((s) => Number.isFinite(s.durationSeconds) && s.durationSeconds > 0);
+  const totalFocusSeconds = validSessions.reduce((sum, s) => sum + s.durationSeconds, 0);
+  const totalFocusHours = Math.floor(totalFocusSeconds / 3600);
+  const totalFocusCount = validSessions.length;
+
+  const deepDiveCount = validSessions.filter((s) => s.durationSeconds >= 45 * 60).length;
+  const longestMinutes = Math.floor(Math.max(0, ...validSessions.map((s) => s.durationSeconds)) / 60);
+
+  const focusSecondsByDay = new Map<ISODate, number>();
+  const uplinkDays = new Set<ISODate>();
+
+  for (const s of validSessions) {
+    const day = sessionLocalDate(s.completedAt);
+    if (!day) continue;
+    focusSecondsByDay.set(day, (focusSecondsByDay.get(day) ?? 0) + s.durationSeconds);
+    if (s.habitId && checksByHabitId.get(s.habitId)?.has(day)) {
+      uplinkDays.add(day);
+    }
+  }
+
+  let zenithCount = 0;
+  let bestFocusDayMinutes = 0;
+  for (const secs of focusSecondsByDay.values()) {
+    if (secs >= 2 * 3600) zenithCount++;
+    const mins = Math.floor(secs / 60);
+    if (mins > bestFocusDayMinutes) bestFocusDayMinutes = mins;
+  }
+
   const badges: Badge[] = [
     progressive(
       {
+        category: "habits",
         id: "spoon",
         name: "No hay cuchara",
         lore: "«No intentes doblar la cuchara. Comprende la verdad: no hay cuchara. Te doblas a ti mismo».",
@@ -151,6 +207,7 @@ export function computeBadges(habits: BadgeHabitInput[], today: ISODate): BadgeS
     ),
     progressive(
       {
+        category: "habits",
         id: "code",
         name: "Reescribiendo el Código",
         lore: "«El mundo responde a la repetición de tus patrones».",
@@ -162,6 +219,7 @@ export function computeBadges(habits: BadgeHabitInput[], today: ISODate): BadgeS
     ),
     progressive(
       {
+        category: "habits",
         id: "chosen",
         name: "Despertar del Elegido",
         lore: "«Empiezas a creer. Tu Mejor versión ya no es una simulación».",
@@ -173,6 +231,7 @@ export function computeBadges(habits: BadgeHabitInput[], today: ISODate): BadgeS
     ),
     progressive(
       {
+        category: "habits",
         id: "construct",
         name: "Maestro del Constructo",
         lore: "«Ejecutas varias rutinas a la vez sin que la Matrix se desestabilice».",
@@ -184,6 +243,7 @@ export function computeBadges(habits: BadgeHabitInput[], today: ISODate): BadgeS
     ),
     progressive(
       {
+        category: "habits",
         id: "download",
         name: "Descarga Neural",
         lore: "«Ya sé kung-fu». Incorporas nuevas identidades al sistema.",
@@ -193,8 +253,45 @@ export function computeBadges(habits: BadgeHabitInput[], today: ISODate): BadgeS
       },
       habits.length,
     ),
+    progressive(
+      {
+        category: "focus",
+        id: "overclock",
+        name: "Dilatación Temporal",
+        lore: "«Tu percepción del reloj empieza a separarse de la simulación».",
+        criterion: "Horas totales acumuladas en Tiempo de enfoque",
+        unit: "h",
+        thresholds: [1, 10, 30, 100],
+      },
+      totalFocusHours,
+    ),
+    progressive(
+      {
+        category: "focus",
+        id: "operator",
+        name: "Operador de Enlace",
+        lore: "«Primeras inmersiones estables. La conexión con el operador responde».",
+        criterion: "Sesiones de enfoque completadas",
+        unit: "sesiones",
+        thresholds: [5, 25, 75, 200],
+      },
+      totalFocusCount,
+    ),
+    progressive(
+      {
+        category: "focus",
+        id: "uplink",
+        name: "Pulso Vinculado",
+        lore: "«Descubres que el tiempo concentrado inclina la balanza real».",
+        criterion: "Días con sesión de enfoque ligada a un hábito marcado ese día",
+        unit: "días",
+        thresholds: [3, 14, 35, 64],
+      },
+      uplinkDays.size,
+    ),
     {
       kind: "epic",
+      category: "habits",
       id: "redpill",
       name: "La Píldora Roja",
       lore: "«Elegiste la verdad. No hay vuelta atrás».",
@@ -204,6 +301,7 @@ export function computeBadges(habits: BadgeHabitInput[], today: ISODate): BadgeS
     },
     {
       kind: "epic",
+      category: "habits",
       id: "glitch",
       name: "Glitch en la Matrix",
       lore: "«Viste al mismo gato dos veces»: alteraste un desenlace que parecía inevitable.",
@@ -213,6 +311,7 @@ export function computeBadges(habits: BadgeHabitInput[], today: ISODate): BadgeS
     },
     {
       kind: "epic",
+      category: "habits",
       id: "sync",
       name: "Sincronización Total",
       lore: "«Cada proceso respondió a tu comando».",
@@ -222,22 +321,46 @@ export function computeBadges(habits: BadgeHabitInput[], today: ISODate): BadgeS
     },
     {
       kind: "epic",
+      category: "habits",
       id: "architect",
       name: "El Arquitecto",
       lore: "«Tu disciplina construyó un orden donde el azar no tiene cabida».",
       criterion: "Mantén 3 hábitos por encima del 50% de su Mejor versión durante 14 días",
       tier: "gold",
       count: architectDays >= 14 ? 1 : 0,
-      progress: { value: Math.min(architectDays, 14), target: 14 },
+      progress: { value: Math.min(architectDays, 14), target: 14, unit: "días" },
     },
     {
       kind: "epic",
+      category: "habits",
       id: "bullet",
       name: "Esquivando Balas",
       lore: "«Cuando estés listo, no tendrás que esquivarlas».",
       criterion: "Lleva un hábito a su Mejor versión sin fallar un solo día. Se acumula por hábito.",
       tier: "onyx",
       count: bullet,
+    },
+    {
+      kind: "epic",
+      category: "focus",
+      id: "deepdive",
+      name: "Inmersión Profunda",
+      lore: "«Cuarenta y cinco minutos sin parpadear. Atravesaste el firewall de la distracción».",
+      criterion: "Completa una sesión continua de 45 minutos o más. Se acumula por sesión.",
+      tier: "gold",
+      count: deepDiveCount,
+      progress: { value: Math.min(longestMinutes, 45), target: 45, unit: "min" },
+    },
+    {
+      kind: "epic",
+      category: "focus",
+      id: "zenith",
+      name: "Modo Centinela",
+      lore: "«Un día entero bajo dominio absoluto. Ni un agente de distracción cruzó el perímetro».",
+      criterion: "Acumula 2 horas o más de enfoque en un mismo día. Se acumula por día.",
+      tier: "onyx",
+      count: zenithCount,
+      progress: { value: Math.min(bestFocusDayMinutes, 120), target: 120, unit: "min" },
     },
   ];
 
@@ -254,4 +377,3 @@ export function computeBadges(habits: BadgeHabitInput[], today: ISODate): BadgeS
   }
   return { badges, medals, unlocked, total: badges.length };
 }
-
