@@ -3,19 +3,22 @@ import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { useBadgeNotifications } from "@/lib/badge-notifications";
+import { HabitGuideButton } from "./HabitGuideButton";
 import { InstallAppButton } from "./InstallAppButton";
 import { Logo } from "./Logo";
-import { HabitGuideButton } from "./HabitGuideButton";
 
 const navItem =
   "inline-flex min-h-9 shrink-0 touch-manipulation items-center justify-center rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors md:px-3.5 md:text-sm";
 const navItemActive = "bg-background text-foreground shadow-sm ring-1 ring-border";
 const navItemInactive = "text-muted-foreground hover:text-foreground";
+const navItemBadgeAlert = "text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.6)] hover:text-yellow-300";
 
 export function AppHeader() {
   const { user } = useRouteContext({ from: "/_authenticated" });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { hasUnseen } = useBadgeNotifications();
 
   const signOut = async () => {
     await queryClient.cancelQueries();
@@ -50,7 +53,7 @@ export function AppHeader() {
               to="/insignias"
               className={navItem}
               activeProps={{ className: navItemActive }}
-              inactiveProps={{ className: navItemInactive }}
+              inactiveProps={{ className: hasUnseen ? navItemBadgeAlert : navItemInactive }}
             >
               Insignias
             </Link>

@@ -1,11 +1,12 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Award, Check, LockKeyhole } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BadgeMedallion } from "@/components/badges/BadgeMedallion";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { inspectBadge } from "@/lib/badge-inspector";
+import { useBadgeNotifications } from "@/lib/badge-notifications";
 import { computeBadges, TIER_LABEL, TIERS, type Badge, type Tier } from "@/lib/badges-engine";
 import { focusSessionsQueryOptions } from "@/lib/focus-api";
 import { habitsQueryOptions } from "@/lib/habits-api";
@@ -51,6 +52,8 @@ export function BadgesView() {
   const { data: sessions } = useSuspenseQuery(focusSessionsQueryOptions());
   const { today } = useToday();
   const [filter, setFilter] = useState<Filter>("all");
+  const { focusBadgeId, focusTrigger, clearFocusBadge } = useBadgeNotifications();
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const summary = useMemo(
     () =>
@@ -73,6 +76,33 @@ export function BadgesView() {
     [habits, sessions, today],
   );
 
+  useEffect(() => {
+    if (!focusBadgeId || focusTrigger === 0) return;
+
+    const target = summary.badges.find((b) => b.id === focusBadgeId);
+    if (target && filter !== "all" && target.category !== filter) {
+      setFilter("all");
+    }
+
+    setHighlightedId(focusBadgeId);
+    const scrollTimer = window.setTimeout(() => {
+      document.getElementById(`badge-${focusBadgeId}`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+      clearFocusBadge();
+    }, 320);
+
+    const glowTimer = window.setTimeout(() => {
+      setHighlightedId((prev) => (prev === focusBadgeId ? null : prev));
+    }, 2800);
+
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(glowTimer);
+    };
+  }, [focusBadgeId, focusTrigger, summary.badges, filter, clearFocusBadge]);
+
   const shown = summary.badges.filter((b) => {
     if (filter === "habits") return b.category === "habits";
     if (filter === "focus") return b.category === "focus";
@@ -81,16 +111,15 @@ export function BadgesView() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 pb-24 pt-5 sm:px-6 sm:pt-7">
-      <section className="overflow-hidden border-b border-primary/25 pb-5 text-foreground">
-        <p className="font-mono text-xs uppercase text-primary">// registro de servicio</p>
-        <h1 className="mt-1.5 flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+      <div className="flex flex-col gap-1">
+        <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
           <Award className="h-5 w-5 shrink-0 text-progress sm:h-6 sm:w-6" />
           <span className="truncate">Insignias</span>
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {summary.unlocked} de {summary.total} insignias desbloqueadas. Cada marca y cada minuto reescriben tu realidad.
         </p>
-      </section>
+      </div>
 
       <div className="mt-5 flex gap-2 overflow-x-auto pb-1" role="tablist">
         {FILTERS.map((f) => (
@@ -112,14 +141,14 @@ export function BadgesView() {
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {shown.map((b) => (
-          <BadgeCard key={b.id} badge={b} />
+          <BadgeCard key={b.id} badge={b} highlighted={highlightedId === b.id} />
         ))}
       </div>
     </main>
   );
 }
 
-function BadgeCard({ badge }: { badge: Badge }) {
+function BadgeCard({ badge, highlighted }: { badge: Badge; highlighted: boolean }) {
   const [selected, setSelected] = useState<Tier>();
   const [gleam, setGleam] = useState(0);
   const view = inspectBadge(badge, selected);
@@ -128,9 +157,11 @@ function BadgeCard({ badge }: { badge: Badge }) {
 
   return (
     <article
+      id={`badge-${badge.id}`}
       className={cn(
-        "badge-card rounded-lg border bg-card p-4 transition-colors",
+        "badge-card rounded-lg border bg-card p-4 transition-[border-color,box-shadow] duration-300",
         isOnyxUnlocked && "border-emerald-400/55 shadow-[inset_0_0_24px_-12px_rgba(52,211,153,0.42)]",
+        highlighted && "border-yellow-400/80 ring-2 ring-yellow-400/60",
       )}
       aria-label={badge.name}
     >

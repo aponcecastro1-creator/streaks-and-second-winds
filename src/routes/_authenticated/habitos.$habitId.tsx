@@ -1,10 +1,11 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Flame, Pencil, Skull, Target, Trash2, Trophy, XCircle } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CheckTodayButton } from "@/components/habit/CheckTodayButton";
 import { HabitCalendar } from "@/components/habit/HabitCalendar";
+import { HabitChart } from "@/components/habit/HabitChart";
 import { HabitFormDialog } from "@/components/habit/HabitFormDialog";
 import { PhaseBadge } from "@/components/habit/PhaseBadge";
 import { PhaseLadder } from "@/components/habit/PhaseLadder";
@@ -21,16 +22,12 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { formatDay, plural, signed } from "@/lib/format";
 import { computeHabitState } from "@/lib/habit-engine";
 import { HabitIcon } from "@/lib/habit-icons";
 import { habitsQueryOptions, useDeleteHabit } from "@/lib/habits-api";
-import { formatDay, plural, signed } from "@/lib/format";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
-
-const HabitChart = lazy(() =>
-  import("@/components/habit/HabitChart").then((module) => ({ default: module.HabitChart })),
-);
 
 export const Route = createFileRoute("/_authenticated/habitos/$habitId")({
   loader: async ({ context, params }) => {
@@ -97,7 +94,7 @@ function HabitDetail() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-5xl overflow-x-clip px-4 pb-24 pt-8 sm:px-6">
+    <main className="mx-auto w-full max-w-5xl overflow-x-clip px-4 pb-24 pt-5 sm:px-6 sm:pt-7">
       <Link
         to="/habitos"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -171,6 +168,7 @@ function HabitDetail() {
           size="lg"
           pending={!state.checkedToday}
         />
+
         <div className="mt-6 flex flex-col items-center justify-between gap-4 border-t pt-6 sm:flex-row">
           <p className="text-center text-sm text-muted-foreground sm:text-left">
             {state.checkedToday ? (
@@ -261,6 +259,7 @@ function HabitDetail() {
                 </li>
               </ul>
             )}
+
             {habit.consequences && (
               <blockquote className="mt-5 border-l-2 border-regress/50 pl-4 text-sm italic text-foreground/80">
                 {habit.consequences}
@@ -284,9 +283,7 @@ function HabitDetail() {
           </div>
         </div>
         <div className="mt-4">
-          <Suspense fallback={<div className="h-72 animate-pulse rounded-xl bg-surface sm:h-80" aria-label="Cargando gráfica" />}>
-            <HabitChart state={state} today={today} identityLabel={habit.identity_label} counterpartLabel={habit.counterpart_label} />
-          </Suspense>
+          <HabitChart state={state} today={today} identityLabel={habit.identity_label} counterpartLabel={habit.counterpart_label} />
         </div>
       </section>
 

@@ -147,7 +147,7 @@ export function HabitChart({ state, today, identityLabel, counterpartLabel }: Pr
             strokeWidth={2.5}
             fill={`url(#fill-${gid})`}
             connectNulls={false}
-            isAnimationActive
+            isAnimationActive={false}
             dot={false}
             activeDot={{ r: 4, fill: "var(--foreground)" }}
           />
@@ -157,6 +157,7 @@ export function HabitChart({ state, today, identityLabel, counterpartLabel }: Pr
             stroke="var(--progress)"
             strokeWidth={2}
             strokeDasharray="5 5"
+            isAnimationActive={false}
             dot={false}
             activeDot={false}
           />
@@ -166,6 +167,7 @@ export function HabitChart({ state, today, identityLabel, counterpartLabel }: Pr
             stroke="var(--regress)"
             strokeWidth={2}
             strokeDasharray="5 5"
+            isAnimationActive={false}
             dot={false}
             activeDot={false}
           />
