@@ -211,11 +211,11 @@ function BadgeCard({ badge, highlighted }: { badge: Badge; highlighted: boolean 
         <div className="mt-4 border-t border-border pt-3">
           <div className="mb-2 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground" aria-live="polite">
             <span>
-              {badge.value} {badge.unit}
+              {view.value} {badge.unit}
             </span>
             <span>{unlocked ? `${TIER_LABEL[tier]} conseguido` : `Faltan ${remaining} ${badge.unit}`}</span>
           </div>
-          <Progress value={Math.min(100, (badge.value / target) * 100)} />
+          <Progress value={Math.min(100, (view.value / target) * 100)} />
           <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label={`Rangos de ${badge.name}`}>
             {TIERS.map((t, i) => {
               const earned = inspectBadge(badge, t).unlocked;

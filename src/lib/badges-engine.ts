@@ -8,12 +8,14 @@ export type Tier = "bronze" | "silver" | "gold" | "onyx";
 export type BadgeCategory = "habits" | "focus";
 
 export const TIERS: Tier[] = ["bronze", "silver", "gold", "onyx"];
+
 export const TIER_LABEL: Record<Tier, string> = {
   bronze: "Bronce",
   silver: "Plata",
   gold: "Oro",
   onyx: "Ónice",
 };
+
 export const TIER_RANK: Record<Tier, string> = {
   bronze: "Acceso Inicial",
   silver: "Operador",
@@ -49,6 +51,8 @@ export interface ProgressiveBadge {
   unit: string;
   thresholds: [number, number, number, number];
   value: number;
+  /** Optional daily progress shown for locked ranks (resets every day). */
+  dailyValue?: number;
   /** Highest tier reached, or null. */
   tier: Tier | null;
   /** Next threshold to reach, or null when Ónice is reached. */
@@ -89,10 +93,18 @@ function tierFor(value: number, t: readonly number[]): Tier | null {
 function progressive(
   base: Omit<ProgressiveBadge, "kind" | "tier" | "next" | "value">,
   value: number,
+  dailyValue?: number,
 ): ProgressiveBadge {
   const tier = tierFor(value, base.thresholds);
   const next = base.thresholds.find((t) => value < t) ?? null;
-  return { ...base, kind: "progressive", value, tier, next };
+  return {
+    ...base,
+    kind: "progressive",
+    value,
+    ...(dailyValue !== undefined ? { dailyValue } : {}),
+    tier,
+    next,
+  };
 }
 
 /** Habits whose balance ever reached +goal. */
@@ -119,7 +131,6 @@ export function computeBadges(
   const bestStreak = Math.max(0, ...computed.map((c) => c.state.bestStreak));
   const totalChecks = computed.reduce((s, c) => s + c.state.checkedDays, 0);
   const goalsReached = computed.filter(reachedGoal).length;
-  const positiveNow = computed.filter((c) => c.state.value > 0).length;
 
   // Glitch: habits that dropped below 0 and later climbed back to 0 or more.
   const glitch = computed.filter((c) => {
@@ -141,7 +152,10 @@ export function computeBadges(
   }).length;
 
   // Per-day maps for multi-habit badges.
-  const byDay = new Map<ISODate, { active: number; checked: number; consolidated: number }>();
+  const byDay = new Map<
+    ISODate,
+    { active: number; checked: number; consolidated: number; positiveChecked: number }
+  >();
   const checksByHabitId = new Map<string, Set<ISODate>>();
 
   for (const c of computed) {
@@ -149,19 +163,31 @@ export function computeBadges(
       checksByHabitId.set(c.habit.id, new Set(c.habit.checkDates));
     }
     for (const p of c.state.points) {
-      const d = byDay.get(p.date) ?? { active: 0, checked: 0, consolidated: 0 };
+      const d = byDay.get(p.date) ?? {
+        active: 0,
+        checked: 0,
+        consolidated: 0,
+        positiveChecked: 0,
+      };
       d.active++;
-      if (p.status === "checked") d.checked++;
+      if (p.status === "checked") {
+        d.checked++;
+        if (p.value > 0) d.positiveChecked++;
+      }
       if (p.value / c.state.goal >= 0.5) d.consolidated++;
       byDay.set(p.date, d);
     }
   }
+
   let sync = 0;
   let architectDays = 0;
+  let bestPositiveCheckedDay = 0;
   for (const d of byDay.values()) {
     if (d.active >= 2 && d.checked === d.active) sync++;
     if (d.consolidated >= 3) architectDays++;
+    if (d.positiveChecked > bestPositiveCheckedDay) bestPositiveCheckedDay = d.positiveChecked;
   }
+  const todayPositiveChecked = byDay.get(today)?.positiveChecked ?? 0;
 
   // Focus time metrics
   const validSessions = focusSessions.filter((s) => Number.isFinite(s.durationSeconds) && s.durationSeconds > 0);
@@ -170,7 +196,10 @@ export function computeBadges(
   const totalFocusCount = validSessions.length;
 
   const deepDiveCount = validSessions.filter((s) => s.durationSeconds >= 45 * 60).length;
-  const longestMinutes = Math.floor(Math.max(0, ...validSessions.map((s) => s.durationSeconds)) / 60);
+  const todaySessions = validSessions.filter((s) => sessionLocalDate(s.completedAt) === today);
+  const longestTodayMinutes = Math.floor(
+    Math.max(0, ...todaySessions.map((s) => s.durationSeconds)) / 60,
+  );
 
   const focusSecondsByDay = new Map<ISODate, number>();
   const uplinkDays = new Set<ISODate>();
@@ -185,12 +214,10 @@ export function computeBadges(
   }
 
   let zenithCount = 0;
-  let bestFocusDayMinutes = 0;
   for (const secs of focusSecondsByDay.values()) {
     if (secs >= 2 * 3600) zenithCount++;
-    const mins = Math.floor(secs / 60);
-    if (mins > bestFocusDayMinutes) bestFocusDayMinutes = mins;
   }
+  const todayFocusMinutes = Math.floor((focusSecondsByDay.get(today) ?? 0) / 60);
 
   const badges: Badge[] = [
     progressive(
@@ -235,11 +262,12 @@ export function computeBadges(
         id: "construct",
         name: "Maestro del Constructo",
         lore: "«Ejecutas varias rutinas a la vez sin que la Matrix se desestabilice».",
-        criterion: "Hábitos con balance positivo al mismo tiempo",
+        criterion: "Hábitos con balance positivo marcados en un mismo día",
         unit: "hábitos",
         thresholds: [2, 3, 5, 8],
       },
-      positiveNow,
+      bestPositiveCheckedDay,
+      todayPositiveChecked,
     ),
     progressive(
       {
@@ -349,7 +377,7 @@ export function computeBadges(
       criterion: "Completa una sesión continua de 45 minutos o más. Se acumula por sesión.",
       tier: "gold",
       count: deepDiveCount,
-      progress: { value: Math.min(longestMinutes, 45), target: 45, unit: "min" },
+      progress: { value: Math.min(longestTodayMinutes, 45), target: 45, unit: "min" },
     },
     {
       kind: "epic",
@@ -360,7 +388,7 @@ export function computeBadges(
       criterion: "Acumula 2 horas o más de enfoque en un mismo día. Se acumula por día.",
       tier: "onyx",
       count: zenithCount,
-      progress: { value: Math.min(bestFocusDayMinutes, 120), target: 120, unit: "min" },
+      progress: { value: Math.min(todayFocusMinutes, 120), target: 120, unit: "min" },
     },
   ];
 
