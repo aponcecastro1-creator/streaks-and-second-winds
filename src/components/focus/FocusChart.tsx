@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { Sparkles, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -9,9 +10,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { summarizeFocusSessions } from "@/lib/focus-breakdown";
 import type { FocusSessionRow } from "@/lib/focus-api";
 import { formatDurationLabel } from "@/lib/focus-timer";
 import { localToday } from "@/lib/habit-engine";
+import { HabitIcon } from "@/lib/habit-icons";
+import type { HabitWithChecks } from "@/lib/habits-api";
 import { cn } from "@/lib/utils";
 
 type FocusRange = "day" | "week" | "month" | "year";
@@ -23,6 +27,7 @@ interface ChartBucket {
   seconds: number;
   count: number;
   isCurrent: boolean;
+  sessions: FocusSessionRow[];
 }
 
 const RANGES: { key: FocusRange; label: string }[] = [
@@ -57,16 +62,39 @@ function formatAxisDuration(minutes: number): string {
   return `${Math.round(minutes)}m`;
 }
 
+function periodSummaryTitle(range: FocusRange, today: string): string {
+  const [ty = 1970, tm = 1, td = 1] = today.split("-").map(Number);
+  const d = new Date(ty, tm - 1, td);
+  if (range === "day") return "Hoy";
+  if (range === "week") return "Esta semana";
+  if (range === "month") {
+    return d.toLocaleDateString("es-MX", { month: "long", year: "numeric" });
+  }
+  return `Año ${ty}`;
+}
+
+function tapHintForRange(range: FocusRange): string {
+  if (range === "day") return "Toca una barra para ver el resumen de esa hora";
+  if (range === "year") return "Toca un mes en la gráfica para ver su desglose";
+  return "Toca un día en la gráfica para ver su desglose";
+}
+
 export function FocusChart({
   sessions,
+  habits,
   today,
 }: {
   sessions: FocusSessionRow[];
+  habits: HabitWithChecks[];
   today: string;
 }) {
   const [range, setRange] = useState<FocusRange>("day");
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const lastTapRef = useRef<{ index: number; at: number }>({ index: -1, at: 0 });
 
-  const { buckets, totalSeconds, totalCount } = useMemo(() => {
+  const habitsById = useMemo(() => new Map(habits.map((h) => [h.id, h] as const)), [habits]);
+
+  const { buckets, periodSessions, totalSeconds, totalCount } = useMemo(() => {
     const [ty = 1970, tm = 1, td = 1] = today.split("-").map(Number);
     const todayDate = new Date(ty, tm - 1, td);
     const currentHour = new Date().getHours();
@@ -79,16 +107,20 @@ export function FocusChart({
         seconds: 0,
         count: 0,
         isCurrent: hour === currentHour,
+        sessions: [],
       }));
+      const matched: FocusSessionRow[] = [];
 
       for (const s of sessions) {
         const d = new Date(s.completed_at);
         if (localToday(d) !== today) continue;
+        matched.push(s);
         const h = d.getHours();
         const bucket = list[h];
         if (bucket) {
           bucket.seconds += s.duration_seconds;
           bucket.count += 1;
+          bucket.sessions.push(s);
         }
       }
 
@@ -99,7 +131,8 @@ export function FocusChart({
         sumSec += b.seconds;
         sumCount += b.count;
       }
-      return { buckets: list, totalSeconds: sumSec, totalCount: sumCount };
+
+      return { buckets: list, periodSessions: matched, totalSeconds: sumSec, totalCount: sumCount };
     }
 
     if (range === "week") {
@@ -121,16 +154,20 @@ export function FocusChart({
           seconds: 0,
           count: 0,
           isCurrent: key === today,
+          sessions: [],
         };
       });
 
       const indexByKey = new Map(dayKeys.map((k, i) => [k, i] as const));
+      const matched: FocusSessionRow[] = [];
       for (const s of sessions) {
         const key = localToday(new Date(s.completed_at));
         const idx = indexByKey.get(key);
         if (idx !== undefined && list[idx]) {
+          matched.push(s);
           list[idx]!.seconds += s.duration_seconds;
           list[idx]!.count += 1;
+          list[idx]!.sessions.push(s);
         }
       }
 
@@ -141,7 +178,8 @@ export function FocusChart({
         sumSec += b.seconds;
         sumCount += b.count;
       }
-      return { buckets: list, totalSeconds: sumSec, totalCount: sumCount };
+
+      return { buckets: list, periodSessions: matched, totalSeconds: sumSec, totalCount: sumCount };
     }
 
     if (range === "month") {
@@ -159,16 +197,20 @@ export function FocusChart({
           seconds: 0,
           count: 0,
           isCurrent: dayNum === td,
+          sessions: [],
         };
       });
 
+      const matched: FocusSessionRow[] = [];
       for (const s of sessions) {
         const d = new Date(s.completed_at);
         if (d.getFullYear() !== ty || d.getMonth() !== tm - 1) continue;
+        matched.push(s);
         const idx = d.getDate() - 1;
         if (list[idx]) {
           list[idx]!.seconds += s.duration_seconds;
           list[idx]!.count += 1;
+          list[idx]!.sessions.push(s);
         }
       }
 
@@ -179,26 +221,34 @@ export function FocusChart({
         sumSec += b.seconds;
         sumCount += b.count;
       }
-      return { buckets: list, totalSeconds: sumSec, totalCount: sumCount };
+
+      return { buckets: list, periodSessions: matched, totalSeconds: sumSec, totalCount: sumCount };
     }
 
     // year
-    const list: ChartBucket[] = MONTHS_SHORT.map((name, idx) => ({
-      label: name,
-      tooltipTitle: `${name} ${ty}`,
-      minutes: 0,
-      seconds: 0,
-      count: 0,
-      isCurrent: idx === tm - 1,
-    }));
+    const list: ChartBucket[] = MONTHS_SHORT.map((name, idx) => {
+      const monthDate = new Date(ty, idx, 1);
+      return {
+        label: name,
+        tooltipTitle: monthDate.toLocaleDateString("es-MX", { month: "long", year: "numeric" }),
+        minutes: 0,
+        seconds: 0,
+        count: 0,
+        isCurrent: idx === tm - 1,
+        sessions: [],
+      };
+    });
 
+    const matched: FocusSessionRow[] = [];
     for (const s of sessions) {
       const d = new Date(s.completed_at);
       if (d.getFullYear() !== ty) continue;
+      matched.push(s);
       const idx = d.getMonth();
       if (list[idx]) {
         list[idx]!.seconds += s.duration_seconds;
         list[idx]!.count += 1;
+        list[idx]!.sessions.push(s);
       }
     }
 
@@ -209,8 +259,35 @@ export function FocusChart({
       sumSec += b.seconds;
       sumCount += b.count;
     }
-    return { buckets: list, totalSeconds: sumSec, totalCount: sumCount };
+
+    return { buckets: list, periodSessions: matched, totalSeconds: sumSec, totalCount: sumCount };
   }, [range, sessions, today]);
+
+  const activeBucket =
+    selectedIndex !== null && buckets[selectedIndex] ? buckets[selectedIndex]! : null;
+
+  const breakdown = useMemo(
+    () =>
+      summarizeFocusSessions(activeBucket ? activeBucket.sessions : periodSessions, habitsById),
+    [activeBucket, periodSessions, habitsById],
+  );
+
+  const maxEntrySeconds = breakdown.entries[0]?.totalSeconds ?? 0;
+
+  const handleRangeChange = (next: FocusRange) => {
+    setRange(next);
+    setSelectedIndex(null);
+  };
+
+  const handleSelectBucket = (index: number | undefined) => {
+    if (typeof index !== "number" || !buckets[index]) return;
+    const now = performance.now();
+    if (lastTapRef.current.index === index && now - lastTapRef.current.at < 40) {
+      return;
+    }
+    lastTapRef.current = { index, at: now };
+    setSelectedIndex((prev) => (prev === index ? null : index));
+  };
 
   return (
     <section className="mt-6 rounded-2xl border bg-card p-5 shadow-card">
@@ -228,13 +305,12 @@ export function FocusChart({
             </span>
           </div>
         </div>
-
         <div className="flex w-full rounded-xl border bg-muted/60 p-1 sm:w-auto">
           {RANGES.map((item) => (
             <button
               key={item.key}
               type="button"
-              onClick={() => setRange(item.key)}
+              onClick={() => handleRangeChange(item.key)}
               className={cn(
                 "flex-1 touch-manipulation rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
                 range === item.key
@@ -250,7 +326,12 @@ export function FocusChart({
 
       <div className="mt-5 h-56 w-full sm:h-64" data-no-swipe>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={buckets} margin={{ top: 8, right: 6, bottom: 0, left: -14 }}>
+          <BarChart
+            data={buckets}
+            margin={{ top: 8, right: 6, bottom: 0, left: -14 }}
+            className="cursor-pointer"
+            onClick={(state) => handleSelectBucket(state?.activeTooltipIndex)}
+          >
             <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.5} />
             <XAxis
               dataKey="label"
@@ -289,17 +370,126 @@ export function FocusChart({
                 );
               }}
             />
-            <Bar dataKey="minutes" radius={[6, 6, 0, 0]} maxBarSize={36}>
-              {buckets.map((entry, idx) => (
-                <Cell
-                  key={`${entry.label}-${idx}`}
-                  fill={entry.isCurrent ? "var(--progress)" : "var(--midpoint)"}
-                  fillOpacity={entry.seconds > 0 ? (entry.isCurrent ? 1 : 0.78) : 0.15}
-                />
-              ))}
+            <Bar
+              dataKey="minutes"
+              radius={[6, 6, 0, 0]}
+              maxBarSize={36}
+              onClick={(_, index) => handleSelectBucket(index)}
+            >
+              {buckets.map((entry, idx) => {
+                const isSelected = selectedIndex === idx;
+                const hasSelection = selectedIndex !== null;
+                const fill = isSelected
+                  ? "var(--progress)"
+                  : entry.isCurrent
+                    ? "var(--progress)"
+                    : "var(--midpoint)";
+                const fillOpacity =
+                  entry.seconds > 0
+                    ? isSelected
+                      ? 1
+                      : hasSelection
+                        ? 0.38
+                        : entry.isCurrent
+                          ? 1
+                          : 0.78
+                    : isSelected
+                      ? 0.35
+                      : 0.15;
+
+                return (
+                  <Cell
+                    key={`${entry.label}-${idx}`}
+                    fill={fill}
+                    fillOpacity={fillOpacity}
+                    stroke={isSelected ? "var(--foreground)" : undefined}
+                    strokeWidth={isSelected ? 1.5 : 0}
+                  />
+                );
+              })}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
+      </div>
+
+      {/* Grouped summary for selected bar (day/month/hour) or current period */}
+      <div className="mt-5 border-t border-border/70 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="truncate text-sm font-bold capitalize text-foreground">
+              {activeBucket
+                ? `Resumen · ${activeBucket.tooltipTitle}`
+                : `Resumen · ${periodSummaryTitle(range, today)}`}
+            </h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {activeBucket
+                ? breakdown.totalSeconds > 0
+                  ? `${formatDurationLabel(breakdown.totalSeconds)} acumulados en ${
+                      breakdown.totalSessions === 1 ? "1 sesión" : `${breakdown.totalSessions} sesiones`
+                    }`
+                  : "Sin sesiones registradas en esta selección"
+                : tapHintForRange(range)}
+            </p>
+          </div>
+          {activeBucket && (
+            <button
+              type="button"
+              onClick={() => setSelectedIndex(null)}
+              className="inline-flex shrink-0 cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <X className="h-3 w-3" />
+              Ver todo
+            </button>
+          )}
+        </div>
+
+        {breakdown.entries.length > 0 && (
+          <ul className="mt-3 space-y-2.5">
+            {breakdown.entries.map((entry) => {
+              const pct =
+                maxEntrySeconds > 0
+                  ? Math.max(8, Math.round((entry.totalSeconds / maxEntrySeconds) * 100))
+                  : 0;
+              return (
+                <li
+                  key={entry.key}
+                  className="rounded-xl border border-border/60 bg-background/40 px-3 py-2.5"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-progress">
+                        {entry.icon ? (
+                          <HabitIcon name={entry.icon} className="h-4 w-4" />
+                        ) : (
+                          <Sparkles className="h-4 w-4 text-midpoint" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground">
+                          {entry.title}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {entry.sessionCount === 1
+                            ? "1 sesión"
+                            : `${entry.sessionCount} sesiones acumuladas`}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-progress/30 bg-progress/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-progress">
+                      {formatDurationLabel(entry.totalSeconds)}
+                    </span>
+                  </div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted/60">
+                    <div
+                      className="h-full rounded-full bg-progress/80 transition-[width] duration-300"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
     </section>
   );

@@ -1,3 +1,5 @@
+import { App } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
@@ -75,6 +77,25 @@ function HabitDetail() {
     }
   }, [habit, state, navigate]);
 
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const listenerPromise = App.addListener("backButton", () => {
+      const nestedOpen = document.querySelector(
+        '[role="alertdialog"]:not([data-state="closed"]), [role="dialog"]:not([data-state="closed"])',
+      );
+      if (nestedOpen) {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+        );
+        return;
+      }
+      void navigate({ to: "/habitos" });
+    });
+    return () => {
+      void listenerPromise.then((handle) => handle.remove());
+    };
+  }, [navigate]);
+
   if (!habit || !state) {
     return null;
   }
@@ -83,7 +104,9 @@ function HabitDetail() {
     try {
       await navigate({ to: "/habitos" });
       await del.mutateAsync(habit.id);
-      toast("Hábito eliminado");
+      toast("Hábito movido a la papelera", {
+        description: "Puedes restablecerlo desde Papelera con todo su avance.",
+      });
     } catch {
       toast.error("No se pudo eliminar.");
     }
@@ -121,6 +144,7 @@ function HabitDetail() {
             </div>
           </div>
         </div>
+
         <div className="flex shrink-0 items-center justify-end gap-2">
           <HabitFormDialog
             habit={habit}
@@ -138,15 +162,18 @@ function HabitDetail() {
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>¿Eliminar "{habit.name}"?</AlertDialogTitle>
+                <AlertDialogTitle>¿Mover "{habit.name}" a la papelera?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Se borrará todo su historial. Esta acción no se puede deshacer.
+                  Podrás restablecerlo más adelante con su fecha de inicio y días marcados desde la papelera.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                <AlertDialogAction onClick={onDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                  Eliminar
+                <AlertDialogAction
+                  onClick={onDelete}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  Mover a papelera
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

@@ -14,21 +14,31 @@ interface Props {
   today: string;
   index?: number;
   compact?: boolean;
+  disableEntranceAnimation?: boolean;
   onOpenDetail?: (habitId: string) => void;
 }
 
-export function HabitCard({ habit, state, today, index = 0, compact = false, onOpenDetail }: Props) {
+export function HabitCard({
+  habit,
+  state,
+  today,
+  index = 0,
+  compact = false,
+  disableEntranceAnimation = false,
+  onOpenDetail,
+}: Props) {
   const established = state.phase.key === "established";
   const openDetail = () => onOpenDetail?.(habit.id);
 
   return (
     <article
       className={cn(
-        "group min-w-0 animate-rise overflow-hidden rounded-2xl border bg-card shadow-card transition-colors hover:border-foreground/20",
+        "group min-w-0 select-none overflow-hidden rounded-2xl border bg-card shadow-card transition-colors [-webkit-touch-callout:none] hover:border-foreground/20",
+        !disableEntranceAnimation && "animate-rise",
         compact ? "p-3" : "p-4 sm:p-6",
         established && "border-progress/50 bg-progress/5 shadow-glow-progress hover:border-progress/70",
       )}
-      style={{ animationDelay: `${index * 60}ms` }}
+      style={disableEntranceAnimation ? undefined : { animationDelay: `${index * 60}ms` }}
       data-checked-today={state.checkedToday}
     >
       <div
@@ -95,7 +105,10 @@ export function HabitCard({ habit, state, today, index = 0, compact = false, onO
                 className="block min-w-0 max-w-full cursor-pointer touch-manipulation rounded-sm text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 aria-label={`Ver evolución de ${habit.name}`}
               >
-                <h3 className="line-clamp-2 text-lg font-bold break-words [overflow-wrap:anywhere]" title={habit.name}>
+                <h3
+                  className="line-clamp-2 text-lg font-bold break-words [overflow-wrap:anywhere]"
+                  title={habit.name}
+                >
                   {habit.name}
                 </h3>
               </button>
@@ -108,22 +121,36 @@ export function HabitCard({ habit, state, today, index = 0, compact = false, onO
             <PhaseBadge phase={state.phase} />
           </div>
         )}
+
         <CheckTodayButton
           habit={habit}
           state={state}
           today={today}
-          className={cn(
-            "shrink-0 px-3",
-            compact ? "px-2 text-xs" : "sm:px-4",
-          )}
+          className={cn("shrink-0 px-3", compact ? "px-2 text-xs" : "sm:px-4")}
         />
       </div>
 
       {established && (
-        <div className={cn("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-progress", compact ? "mt-2 text-[11px]" : "mt-4 text-xs")}>
-          <span className="inline-flex items-center gap-1.5 font-semibold"><Crown className="h-3.5 w-3.5 shrink-0" />{compact ? "Establecido" : "Modo Maestría · Hábito establecido"}</span>
-          <span className="font-mono">{state.masteryDays} {state.masteryDays === 1 ? "día" : "días"} en la cima</span>
-          {!compact && <p className="w-full text-muted-foreground">{state.checkedToday ? "Hoy mantuviste tu Mejor versión." : "Mantén tu Mejor versión: marca también hoy."}</p>}
+        <div
+          className={cn(
+            "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-progress",
+            compact ? "mt-2 text-[11px]" : "mt-4 text-xs",
+          )}
+        >
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <Crown className="h-3.5 w-3.5 shrink-0" />
+            {compact ? "Establecido" : "Modo Maestría · Hábito establecido"}
+          </span>
+          <span className="font-mono">
+            {state.masteryDays} {state.masteryDays === 1 ? "día" : "días"} en la cima
+          </span>
+          {!compact && (
+            <p className="w-full text-muted-foreground">
+              {state.checkedToday
+                ? "Hoy mantuviste tu Mejor versión."
+                : "Mantén tu Mejor versión: marca también hoy."}
+            </p>
+          )}
         </div>
       )}
 
@@ -143,7 +170,8 @@ export function HabitCard({ habit, state, today, index = 0, compact = false, onO
             <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <Flame className="h-4 w-4 text-midpoint" />
-                <span className="font-mono font-semibold text-foreground">{state.currentStreak}</span> racha
+                <span className="font-mono font-semibold text-foreground">{state.currentStreak}</span>{" "}
+                racha
               </span>
               <span className="inline-flex items-center gap-1.5">
                 {state.weekDelta >= 0 ? (
@@ -169,7 +197,8 @@ export function HabitCard({ habit, state, today, index = 0, compact = false, onO
               onClick={openDetail}
               className="inline-flex cursor-pointer touch-manipulation items-center gap-1 font-medium text-foreground/80 transition-colors hover:text-progress"
             >
-              Ver evolución <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              Ver evolución{" "}
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </button>
           </div>
         </>

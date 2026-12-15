@@ -42,9 +42,11 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
@@ -145,18 +147,23 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+
   useEffect(() => {
     void registerServiceWorker();
   }, []);
+
   useEffect(() => {
     return registerNativeOAuthListener();
   }, []);
+
   useEffect(() => {
     return registerOfflineSyncListener(queryClient);
   }, [queryClient]);
+
   useEffect(() => {
     const {
-      data: { subscription },    } = supabase.auth.onAuthStateChange((event) => {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       router.invalidate();
       if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
@@ -168,7 +175,13 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
-<Toaster position="top-center" richColors />
+      <Toaster
+        position="bottom-center"
+        visibleToasts={1}
+        duration={2400}
+        offset={{ bottom: "1.5rem" }}
+        mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom) + 4.75rem)" }}
+      />
     </QueryClientProvider>
   );
 }

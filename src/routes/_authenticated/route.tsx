@@ -1,4 +1,6 @@
-import { createFileRoute, Outlet, redirect, useLocation } from "@tanstack/react-router";
+import { App } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
+import { createFileRoute, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BadgeNotificationProvider } from "@/components/badges/BadgeNotificationProvider";
@@ -34,12 +36,12 @@ export const Route = createFileRoute("/_authenticated")({
 function AuthenticatedLayout() {
   const { user } = Route.useRouteContext();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const normalized = pathname.replace(/\/$/, "");
   const isMainMenu =
     normalized === "/habitos" ||
     normalized === "/tiempo" ||
     normalized === "/insignias";
-
   const mainLayerRef = useRef<HTMLDivElement>(null);
   const detailScrollRef = useRef<HTMLDivElement>(null);
 
@@ -54,6 +56,48 @@ function AuthenticatedLayout() {
       detailScrollRef.current.scrollTop = 0;
     }
   }, [isMainMenu, pathname]);
+
+  // Persistent Android hardware back / gesture handler
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    const listenerPromise = App.addListener("backButton", () => {
+      const nestedModal = document.querySelector(
+        '[role="alertdialog"]:not([data-state="closed"]), [role="dialog"]:not([data-habit-detail-root="true"]):not([data-state="closed"])',
+      );
+      if (nestedModal) {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+        );
+        return;
+      }
+
+      const detailRoot = document.querySelector(
+        '[data-habit-detail-root="true"][data-habit-detail-active="true"]',
+      );
+      if (detailRoot) {
+        window.dispatchEvent(new CustomEvent("balance:close-habit-detail"));
+        return;
+      }
+
+      const currentPath = window.location.pathname.replace(/\/$/, "");
+      if (currentPath.startsWith("/habitos/")) {
+        void navigate({ to: "/habitos", replace: true });
+        return;
+      }
+
+      if (currentPath === "/tiempo" || currentPath === "/insignias") {
+        void navigate({ to: "/habitos" });
+        return;
+      }
+
+      void App.minimizeApp();
+    });
+
+    return () => {
+      void listenerPromise.then((handle) => handle.remove());
+    };
+  }, [navigate]);
 
   return (
     <BadgeNotificationProvider userId={user.id}>
@@ -71,7 +115,6 @@ function AuthenticatedLayout() {
             <MenuPager />
             <MobileBottomNav />
           </div>
-
           {!isMainMenu && (
             <div
               ref={detailScrollRef}

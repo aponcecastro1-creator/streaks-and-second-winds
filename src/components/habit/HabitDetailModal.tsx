@@ -1,5 +1,5 @@
-import { Flame, Pencil, Skull, Target, Trash2, Trophy, X, XCircle } from "lucide-react";
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { ArrowLeft, Flame, Pencil, Skull, Target, Trash2, Trophy, XCircle } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import {
@@ -57,7 +57,6 @@ export function HabitDetailBody({
           size="lg"
           pending={!state.checkedToday}
         />
-
         <div className="mt-6 flex flex-col items-center justify-between gap-4 border-t pt-5 sm:flex-row">
           <p className="text-center text-sm text-muted-foreground sm:text-left">
             {state.checkedToday ? (
@@ -65,7 +64,8 @@ export function HabitDetailBody({
             ) : (
               <>
                 Quedan <span className="font-semibold text-midpoint">{hoursLeft} h {minutesLeft} min</span>. Si no
-                marcas hoy, retrocederás a <span className="font-mono text-regress">{signed(Math.max(-state.goal, state.value - 1))}</span>.
+                marcas hoy, retrocederás a{" "}
+                <span className="font-mono text-regress">{signed(Math.max(-state.goal, state.value - 1))}</span>.
               </>
             )}
           </p>
@@ -75,10 +75,26 @@ export function HabitDetailBody({
 
       {/* Stats */}
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Balance actual" value={`${signed(state.value)} / ${state.goal}`} tone={state.value > 0 ? "progress" : state.value < 0 ? "regress" : "midpoint"} />
-        <Stat label="Racha actual" value={plural(state.currentStreak, "día", "días")} icon={<Flame className="h-4 w-4 text-midpoint" />} />
-        <Stat label="Mejor racha" value={plural(state.bestStreak, "día", "días")} icon={<Trophy className="h-4 w-4 text-progress" />} />
-        <Stat label="Días sin marcar" value={String(state.missedDays)} icon={<XCircle className="h-4 w-4 text-regress" />} />
+        <Stat
+          label="Balance actual"
+          value={`${signed(state.value)} / ${state.goal}`}
+          tone={state.value > 0 ? "progress" : state.value < 0 ? "regress" : "midpoint"}
+        />
+        <Stat
+          label="Racha actual"
+          value={plural(state.currentStreak, "día", "días")}
+          icon={<Flame className="h-4 w-4 text-midpoint" />}
+        />
+        <Stat
+          label="Mejor racha"
+          value={plural(state.bestStreak, "día", "días")}
+          icon={<Trophy className="h-4 w-4 text-progress" />}
+        />
+        <Stat
+          label="Días sin marcar"
+          value={String(state.missedDays)}
+          icon={<XCircle className="h-4 w-4 text-regress" />}
+        />
       </section>
 
       {/* Two futures */}
@@ -115,8 +131,8 @@ export function HabitDetailBody({
             </div>
             {state.daysToCounterpartIfAbandoned === 0 ? (
               <p className="mt-3 text-sm">
-                Ya eres <strong className="text-regress">"{habit.counterpart_label}"</strong>. Marca hoy para empezar a
-                volver.
+                Ya eres <strong className="text-regress">"{habit.counterpart_label}"</strong>. Marca hoy para empezar
+                a volver.
               </p>
             ) : (
               <ul className="mt-3 space-y-3 text-sm">
@@ -125,34 +141,30 @@ export function HabitDetailBody({
                     <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-midpoint" />
                     <span>
                       En <strong className="font-mono">{plural(state.daysToMidpointIfAbandoned, "día", "días")}</strong>{" "}
-                      ({formatDay(state.midpointDate)}) vuelves al <strong className="text-midpoint">punto medio</strong>: todo lo ganado, perdido.
+                      ({formatDay(state.midpointDate)}) vuelves al{" "}
+                      <strong className="text-midpoint">punto medio</strong>: todo lo ganado, perdido.
                     </span>
                   </li>
                 )}
-                {state.value > -Math.ceil(state.goal / 2) && (
+                {state.counterpartDate && (
                   <li className="flex gap-3">
-                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-regress/60" />
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-regress" />
                     <span>
-                      En <strong className="font-mono">{plural(state.value + Math.ceil(state.goal / 2), "día", "días")}</strong>{" "}
-                      el hábito estará <strong>desvaneciéndose</strong>.
+                      En{" "}
+                      <strong className="font-mono">
+                        {plural(state.daysToCounterpartIfAbandoned, "día", "días")}
+                      </strong>{" "}
+                      ({formatDay(state.counterpartDate)}) llegas a tu peor versión:{" "}
+                      <strong className="text-regress">"{habit.counterpart_label}"</strong>.
                     </span>
                   </li>
                 )}
-                <li className="flex gap-3">
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-regress" />
-                  <span>
-                    En <strong className="font-mono">{plural(state.daysToCounterpartIfAbandoned, "día", "días")}</strong>{" "}
-                    ({state.counterpartDate && formatDay(state.counterpartDate)}) te conviertes en{" "}
-                    <strong className="text-regress">"{habit.counterpart_label}"</strong>.
-                  </span>
-                </li>
               </ul>
             )}
-
             {habit.consequences && (
-              <blockquote className="mt-5 border-l-2 border-regress/50 pl-4 text-sm italic text-foreground/80">
-                {habit.consequences}
-              </blockquote>
+              <p className="mt-4 rounded-xl border border-regress/20 bg-background/50 p-3 text-sm italic text-muted-foreground">
+                "{habit.consequences}"
+              </p>
             )}
           </div>
         </div>
@@ -160,18 +172,14 @@ export function HabitDetailBody({
 
       {/* Chart */}
       <section className="min-w-0 overflow-hidden rounded-3xl border bg-card p-4 shadow-card sm:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
           <div>
-            <h2 className="text-xl font-bold">Avance y retroceso</h2>
-            <p className="text-sm text-muted-foreground">Historial real y las dos proyecciones desde hoy.</p>
+            <h2 className="text-xl font-bold">Evolución</h2>
+            <p className="text-sm text-muted-foreground">Línea continua: tu historia. Punteadas: si sigues o si paras.</p>
           </div>
-          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-5 bg-progress" /> Historial</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-0 w-5 border-t-2 border-dashed border-progress" /> Si continúas</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-0 w-5 border-t-2 border-dashed border-regress" /> Si abandonas</span>
-          </div>
+          <span className="font-mono text-xs text-muted-foreground">Meta ±{state.goal}</span>
         </div>
-        <div className="mt-4">
+        <div data-no-swipe>
           {chartReady ? (
             <HabitChart
               state={state}
@@ -193,7 +201,11 @@ export function HabitDetailBody({
         </div>
         <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-card sm:p-6">
           <h2 className="text-xl font-bold">Fases</h2>
-          <PhaseLadder current={state.phase} identity={habit.identity_label} counterpart={habit.counterpart_label} />
+          <PhaseLadder
+            current={state.phase}
+            identity={habit.identity_label}
+            counterpart={habit.counterpart_label}
+          />
         </div>
       </section>
     </div>
@@ -206,21 +218,38 @@ interface DialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+function hasNestedOpenDialog(): boolean {
+  return Boolean(
+    document.querySelector(
+      '[role="alertdialog"]:not([data-state="closed"]), [role="dialog"]:not([data-habit-detail-root="true"]):not([data-state="closed"])',
+    ),
+  );
+}
+
 export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
   const titleId = useId();
+  const scrollRef = useRef<HTMLDivElement>(null);
   const { today, hoursLeft, minutesLeft } = useToday();
   const del = useDeleteHabit();
+
   const [mounted, setMounted] = useState(false);
   const [entered, setEntered] = useState(false);
   const [chartReady, setChartReady] = useState(false);
 
   const shouldOpen = open && Boolean(habit);
 
+  const requestClose = useCallback(() => {
+    onOpenChange(false);
+  }, [onOpenChange]);
+
   useEffect(() => {
     if (shouldOpen) {
       setMounted(true);
       let raf2 = 0;
       const raf1 = window.requestAnimationFrame(() => {
+        if (scrollRef.current) {
+          scrollRef.current.scrollTop = 0;
+        }
         setEntered(true);
         raf2 = window.requestAnimationFrame(() => {
           setChartReady(true);
@@ -233,27 +262,36 @@ export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
     }
 
     setEntered(false);
-    setChartReady(false);
     const timer = window.setTimeout(() => {
       setMounted(false);
-    }, 200);
+      setChartReady(false);
+    }, 210);
     return () => window.clearTimeout(timer);
-  }, [shouldOpen]);
+  }, [shouldOpen, habit?.id]);
 
+  // Listen for native Android back close event + Escape key
   useEffect(() => {
     if (!shouldOpen) return;
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      const openDialogs = document.querySelectorAll(
-        '[role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"])',
-      );
-      if (openDialogs.length <= 1) {
-        onOpenChange(false);
+      if (!hasNestedOpenDialog()) {
+        requestClose();
       }
     };
+
+    const onNativeBackClose = () => {
+      requestClose();
+    };
+
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shouldOpen, onOpenChange]);
+    window.addEventListener("balance:close-habit-detail", onNativeBackClose);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("balance:close-habit-detail", onNativeBackClose);
+    };
+  }, [shouldOpen, requestClose]);
 
   const state = useMemo(
     () =>
@@ -274,7 +312,7 @@ export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
 
   const onDelete = async () => {
     try {
-      onOpenChange(false);
+      requestClose();
       await del.mutateAsync(habit.id);
       toast("Hábito movido a la papelera", {
         description: "Puedes restablecerlo desde Papelera con todo su avance.",
@@ -285,95 +323,99 @@ export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-4">
-      <div
-        aria-hidden="true"
-        onClick={() => onOpenChange(false)}
-        className={cn(
-          "absolute inset-0 bg-black/75 transition-opacity duration-200 ease-out",
-          entered ? "opacity-100" : "opacity-0",
-        )}
-      />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      data-habit-detail-root="true"
+      data-habit-detail-active={shouldOpen ? "true" : "false"}
+      data-state={entered ? "open" : "closed"}
+      style={{ backgroundColor: "var(--background)" }}
+      className={cn(
+        "fixed inset-0 z-40 flex flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
+        entered ? "translate-x-0 opacity-100" : "translate-x-5 opacity-0",
+      )}
+    >
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-glow" />
 
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-state={entered ? "open" : "closed"}
-        className={cn(
-          "relative z-10 flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border bg-background shadow-2xl transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
-          entered ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0",
-        )}
-      >
-        <header className="shrink-0 border-b border-border/70 px-4 py-3.5 sm:px-6 sm:py-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <div
-                className={cn(
-                  "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border sm:h-11 sm:w-11",
-                  state.value > 0 && "border-progress/30 bg-progress/10 text-progress",
-                  state.value < 0 && "border-regress/30 bg-regress/10 text-regress",
-                  state.value === 0 && "border-midpoint/30 bg-midpoint/10 text-midpoint",
-                )}
-              >
-                <HabitIcon name={habit.icon} className="h-5 w-5 sm:h-6 sm:w-6" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 id={titleId} className="truncate text-lg font-extrabold sm:text-2xl">
-                  {habit.name}
-                </h2>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:text-sm">
-                  <PhaseBadge phase={state.phase} />
-                  <span>Desde el {formatDay(habit.start_date, "d 'de' MMMM yyyy")}</span>
-                </div>
-              </div>
-            </div>
+      {/* Top Bar */}
+      <header className="relative z-10 shrink-0 border-b border-border/60 bg-background">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          <button
+            type="button"
+            onClick={requestClose}
+            className="inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-lg py-1.5 pr-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span>Mis hábitos</span>
+          </button>
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              <HabitFormDialog
-                habit={habit}
-                trigger={
-                  <Button variant="outline" size="icon" aria-label="Editar hábito" className="h-9 w-9">
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                }
-              />
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button variant="outline" size="icon" aria-label="Eliminar hábito" className="h-9 w-9">
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>¿Mover "{habit.name}" a la papelera?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Podrás restablecerlo más adelante con su fecha de inicio y días marcados desde la papelera.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction onClick={onDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                      Mover a papelera
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => onOpenChange(false)}
-                aria-label="Cerrar evolución"
-                className="h-9 w-9"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <HabitFormDialog
+              habit={habit}
+              trigger={
+                <Button variant="outline" size="icon" aria-label="Editar hábito" className="h-9 w-9">
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              }
+            />
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="Eliminar hábito" className="h-9 w-9">
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>¿Mover "{habit.name}" a la papelera?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Podrás restablecerlo más adelante con su fecha de inicio y días marcados desde la papelera.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={onDelete}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Mover a papelera
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pb-6 pt-4 sm:px-6 sm:pb-8 sm:pt-5">
+      {/* Full-Screen Scrollable Content */}
+      <div ref={scrollRef} className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+        <main className="mx-auto w-full max-w-5xl overflow-x-clip px-4 pb-20 pt-5 sm:px-6 sm:pt-7">
+          {/* Original Hero Habit Header */}
+          <section className="mb-6 flex items-start gap-3 sm:items-center sm:gap-4">
+            <div
+              className={cn(
+                "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border sm:h-14 sm:w-14",
+                state.value > 0 && "border-progress/30 bg-progress/10 text-progress",
+                state.value < 0 && "border-regress/30 bg-regress/10 text-regress",
+                state.value === 0 && "border-midpoint/30 bg-midpoint/10 text-midpoint",
+              )}
+            >
+              <HabitIcon name={habit.icon} className="h-6 w-6 sm:h-7 sm:w-7" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1
+                id={titleId}
+                className="text-2xl font-extrabold [overflow-wrap:anywhere] min-[380px]:text-3xl sm:text-4xl"
+              >
+                {habit.name}
+              </h1>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <PhaseBadge phase={state.phase} />
+                <span>Desde el {formatDay(habit.start_date, "d 'de' MMMM yyyy")}</span>
+              </div>
+            </div>
+          </section>
+
           <HabitDetailBody
             habit={habit}
             state={state}
@@ -382,7 +424,7 @@ export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
             minutesLeft={minutesLeft}
             chartReady={chartReady}
           />
-        </div>
+        </main>
       </div>
     </div>,
     document.body,

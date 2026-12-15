@@ -14,6 +14,13 @@ function hasOpenDialog() {
   return document.querySelector('[role="dialog"]:not([data-state="closed"])') !== null;
 }
 
+function isHabitDragging() {
+  return (
+    typeof document !== "undefined" &&
+    document.documentElement.hasAttribute("data-habit-dragging")
+  );
+}
+
 function isExcluded(target: EventTarget | null, container: HTMLElement | null) {
   if (!(target instanceof Element) || !container || target.closest(EXCLUDED)) return true;
   for (let el: Element | null = target; el && el !== container; el = el.parentElement) {
@@ -89,7 +96,13 @@ export function MenuPager() {
   const onTouchStartCapture = (event: TouchEvent<HTMLDivElement>) => {
     gesture.current = null;
     const touch = event.touches[0];
-    if (!touch || event.touches.length !== 1 || hasOpenDialog() || isExcluded(event.target, viewportRef.current)) {
+    if (
+      !touch ||
+      event.touches.length !== 1 ||
+      hasOpenDialog() ||
+      isHabitDragging() ||
+      isExcluded(event.target, viewportRef.current)
+    ) {
       return;
     }
     gesture.current = {
@@ -103,6 +116,11 @@ export function MenuPager() {
   };
 
   const onTouchMoveCapture = (event: TouchEvent<HTMLDivElement>) => {
+    if (isHabitDragging()) {
+      gesture.current = null;
+      return;
+    }
+
     const g = gesture.current;
     const touch = event.touches[0];
     if (!g || !touch || event.touches.length !== 1 || hasOpenDialog()) {
@@ -150,7 +168,7 @@ export function MenuPager() {
   const finishGesture = () => {
     const g = gesture.current;
     gesture.current = null;
-    if (!g || g.axis !== "horizontal") return;
+    if (isHabitDragging() || !g || g.axis !== "horizontal") return;
 
     suppressClickUntil.current = Date.now() + 350;
 

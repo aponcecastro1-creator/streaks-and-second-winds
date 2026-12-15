@@ -1,7 +1,7 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { Clock, LayoutGrid, List, Plus, Scale, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { HabitDetailDialog } from "@/components/habit/HabitDetailModal";
 import { HabitFormDialog } from "@/components/habit/HabitFormDialog";
 import { HabitList } from "@/components/habit/HabitList";
@@ -9,7 +9,14 @@ import { HabitTrashDialog } from "@/components/habit/HabitTrashDialog";
 import { TugTrack } from "@/components/habit/TugTrack";
 import { Button } from "@/components/ui/button";
 import { computeHabitState } from "@/lib/habit-engine";
-import { filterHabits, sortHabitsForToday, type HabitFilter } from "@/lib/habit-list";
+import {
+  applyHabitOrder,
+  filterHabits,
+  mergeVisibleHabitOrder,
+  readHabitOrder,
+  saveHabitOrder,
+  type HabitFilter,
+} from "@/lib/habit-list";
 import { habitsQueryOptions, habitTrashQueryOptions } from "@/lib/habits-api";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
@@ -17,15 +24,27 @@ import { cn } from "@/lib/utils";
 const HABIT_VIEW_KEY = "balance:habit-view";
 
 export const Route = createFileRoute("/_authenticated/habitos/")({
+  validateSearch: (search: Record<string, unknown>): { evolucion?: string | undefined } => ({
+    evolucion:
+      typeof search["evolucion"] === "string" && search["evolucion"].trim().length > 0
+        ? search["evolucion"]
+        : undefined,
+  }),
   loader: ({ context }) => context.queryClient.ensureQueryData(habitsQueryOptions()),
   head: () => ({
     meta: [
       { title: "Mis hábitos — Balance" },
-      { name: "description", content: "Marca tus hábitos de hoy y mira hacia dónde se inclina cada balanza." },
+      {
+        name: "description",
+        content: "Marca tus hábitos de hoy y mira hacia dónde se inclina cada balanza.",
+      },
       { property: "og:title", content: "Mis hábitos — Balance" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { property: "og:description", content: "Marca tus hábitos de hoy y mira hacia dónde se inclina cada balanza." },
+      {
+        property: "og:description",
+        content: "Marca tus hábitos de hoy y mira hacia dónde se inclina cada balanza.",
+      },
     ],
   }),
   pendingComponent: () => (
@@ -40,10 +59,17 @@ export function HabitsView() {
   const { data: habits } = useSuspenseQuery(habitsQueryOptions());
   const { data: trash = [] } = useQuery(habitTrashQueryOptions());
   const { today, hoursLeft, minutesLeft } = useToday();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const userId = habits[0]?.user_id ?? null;
+
   const [compact, setCompact] = useState(false);
   const [filter, setFilter] = useState<HabitFilter>("all");
-  const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
+  const [orderIds, setOrderIds] = useState<string[]>(() =>
+    userId ? readHabitOrder(userId) : [],
+  );
+  const [lastDetailId, setLastDetailId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -52,6 +78,28 @@ export function HabitsView() {
       // The view toggle still works when storage is unavailable.
     }
   }, []);
+
+  useEffect(() => {
+    if (userId) {
+      setOrderIds(readHabitOrder(userId));
+    }
+  }, [userId]);
+
+  const evolucionId = useMemo(() => {
+    const raw = (location.search as Record<string, unknown> | undefined)?.evolucion;
+    if (typeof raw === "string" && raw.trim().length > 0) return raw;
+    if (typeof location.searchStr === "string" && location.searchStr.length > 0) {
+      const value = new URLSearchParams(location.searchStr).get("evolucion");
+      if (value && value.trim().length > 0) return value;
+    }
+    return null;
+  }, [location.search, location.searchStr]);
+
+  useEffect(() => {
+    if (evolucionId) {
+      setLastDetailId(evolucionId);
+    }
+  }, [evolucionId]);
 
   const statesById = useMemo(
     () =>
@@ -70,8 +118,8 @@ export function HabitsView() {
   );
 
   const orderedHabits = useMemo(
-    () => sortHabitsForToday(habits, (habit) => statesById.get(habit.id)?.checkedToday ?? false),
-    [habits, statesById],
+    () => applyHabitOrder(habits, orderIds),
+    [habits, orderIds],
   );
 
   const summary = useMemo(() => {
@@ -83,18 +131,47 @@ export function HabitsView() {
   }, [statesById]);
 
   const visibleHabits = useMemo(
-    () => filterHabits(orderedHabits, filter, (habit) => statesById.get(habit.id)?.phase.key === "established"),
+    () =>
+      filterHabits(
+        orderedHabits,
+        filter,
+        (habit) => statesById.get(habit.id)?.phase.key === "established",
+      ),
     [orderedHabits, filter, statesById],
   );
 
-  const detailHabit = useMemo(
-    () => habits.find((h) => h.id === detailHabitId) ?? null,
-    [habits, detailHabitId],
+  const handleReorder = useCallback(
+    (nextVisibleIds: string[]) => {
+      const currentFullIds = orderedHabits.map((habit) => habit.id);
+      const nextFullIds =
+        filter === "all"
+          ? nextVisibleIds
+          : mergeVisibleHabitOrder(currentFullIds, nextVisibleIds);
+
+      setOrderIds(nextFullIds);
+      if (userId) {
+        saveHabitOrder(userId, nextFullIds);
+      }
+    },
+    [filter, orderedHabits, userId],
   );
 
+  const activeDetailId = evolucionId ?? lastDetailId;
+  const detailHabit = useMemo(
+    () => (activeDetailId ? habits.find((h) => h.id === activeDetailId) ?? null : null),
+    [habits, activeDetailId],
+  );
+  const detailOpen = Boolean(evolucionId && detailHabit);
+
   const openDetail = (habitId: string) => {
-    setDetailHabitId(habitId);
-    setDetailOpen(true);
+    setLastDetailId(habitId);
+    void navigate({ to: "/habitos", search: { evolucion: habitId } });
+  };
+
+  const handleDetailOpenChange = (open: boolean) => {
+    if (!open && evolucionId) {
+      void navigate({ to: "/habitos", search: {}, replace: true });
+    }
   };
 
   const filters: { key: HabitFilter; label: string; count: number }[] = [
@@ -221,6 +298,13 @@ export function HabitsView() {
                 {compact ? "Vista normal" : "Vista compacta"}
               </Button>
             </div>
+
+            {visibleHabits.length > 1 && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Mantén presionado un hábito para arrastrarlo y ordenarlo a tu gusto.
+              </p>
+            )}
+
             {visibleHabits.length > 0 ? (
               <HabitList
                 habits={visibleHabits}
@@ -228,6 +312,7 @@ export function HabitsView() {
                 today={today}
                 compact={compact}
                 onOpenDetail={openDetail}
+                onReorder={handleReorder}
               />
             ) : (
               <div className="py-12 text-center" role="status">
@@ -264,8 +349,8 @@ export function HabitsView() {
 
       <HabitDetailDialog
         habit={detailHabit}
-        open={detailOpen && Boolean(detailHabit)}
-        onOpenChange={setDetailOpen}
+        open={detailOpen}
+        onOpenChange={handleDetailOpenChange}
       />
     </div>
   );
