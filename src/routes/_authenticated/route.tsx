@@ -1,6 +1,12 @@
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
-import { createFileRoute, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BadgeNotificationProvider } from "@/components/badges/BadgeNotificationProvider";
@@ -8,27 +14,85 @@ import { MenuPager } from "@/components/MenuPager";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { supabase } from "@/integrations/supabase/client";
 import { applyNeonTheme, readNeonTheme } from "@/lib/neon-theme";
-import { isOfflineOrNetworkError } from "@/lib/offline-sync";
+import {
+  clearCachedAuthUser,
+  hydrateQueryCacheFromOffline,
+  isOfflineOrNetworkError,
+  readCachedAuthUser,
+  saveCachedAuthUser,
+} from "@/lib/offline-sync";
 import { cn } from "@/lib/utils";
+
+let backgroundVerificationInFlight = false;
+
+async function verifySessionInBackground(): Promise<void> {
+  if (backgroundVerificationInFlight) return;
+  if (typeof navigator !== "undefined" && !navigator.onLine) return;
+  backgroundVerificationInFlight = true;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (data.user) {
+      saveCachedAuthUser(data.user);
+      return;
+    }
+    if (error && !isOfflineOrNetworkError(error)) {
+      const status =
+        typeof error === "object" && error !== null && "status" in error
+          ? Number((error as { status: unknown }).status)
+          : 0;
+      if (status === 401 || status === 403) {
+        clearCachedAuthUser();
+        await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+        if (typeof window !== "undefined") {
+          window.location.replace("/auth");
+        }
+      }
+    }
+  } catch {
+    // Ignore transient network errors during background validation
+  } finally {
+    backgroundVerificationInFlight = false;
+  }
+}
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async ({ location }) => {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const sessionUser = sessionData.session?.user ?? null;
+  beforeLoad: async ({ context, location }) => {
+    const cachedUser = readCachedAuthUser();
+    if (cachedUser) {
+      saveCachedAuthUser(cachedUser);
+      hydrateQueryCacheFromOffline(context.queryClient, cachedUser.id);
+      void verifySessionInBackground();
+      return { user: cachedUser };
+    }
 
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      if (sessionUser) return { user: sessionUser };
       throw redirect({ to: "/auth", search: { redirect: location.href } });
+    }
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    const sessionUser = sessionData.session?.user ?? null;
+    if (sessionUser) {
+      saveCachedAuthUser(sessionUser);
+      hydrateQueryCacheFromOffline(context.queryClient, sessionUser.id);
+      void verifySessionInBackground();
+      return { user: sessionUser };
     }
 
     const { data, error } = await supabase.auth.getUser();
     if (data.user) {
+      saveCachedAuthUser(data.user);
+      hydrateQueryCacheFromOffline(context.queryClient, data.user.id);
       return { user: data.user };
     }
-    if (sessionUser && error && isOfflineOrNetworkError(error)) {
-      return { user: sessionUser };
+    if (error && isOfflineOrNetworkError(error)) {
+      const fallbackUser = readCachedAuthUser();
+      if (fallbackUser) {
+        hydrateQueryCacheFromOffline(context.queryClient, fallbackUser.id);
+        return { user: fallbackUser };
+      }
     }
+
     throw redirect({ to: "/auth", search: { redirect: location.href } });
   },
   component: AuthenticatedLayout,
@@ -40,10 +104,7 @@ function AuthenticatedLayout() {
   const navigate = useNavigate();
   const normalized = pathname.replace(/\/$/, "");
   const isMainMenu =
-    normalized === "/habitos" ||
-    normalized === "/tiempo" ||
-    normalized === "/insignias";
-
+    normalized === "/habitos" || normalized === "/tiempo" || normalized === "/insignias";
   const mainLayerRef = useRef<HTMLDivElement>(null);
   const detailScrollRef = useRef<HTMLDivElement>(null);
   const navStateRef = useRef({ normalized, isMainMenu, navigate });
@@ -67,7 +128,6 @@ function AuthenticatedLayout() {
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
-
     const listenerPromise = App.addListener("backButton", () => {
       const openNestedDialog = document.querySelector(
         '[role="dialog"]:not([data-habit-detail-root="true"]):not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"])',
@@ -97,15 +157,12 @@ function AuthenticatedLayout() {
         void current.navigate({ to: "/habitos", replace: true });
         return;
       }
-
       if (current.normalized === "/tiempo" || current.normalized === "/insignias") {
         void current.navigate({ to: "/habitos" });
         return;
       }
-
       void App.minimizeApp();
     });
-
     return () => {
       void listenerPromise.then((handle) => handle.remove());
     };
@@ -121,13 +178,14 @@ function AuthenticatedLayout() {
             aria-hidden={!isMainMenu}
             className={cn(
               "flex h-full w-full flex-col transition-[transform,opacity] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
-              isMainMenu ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-3 opacity-0",
+              isMainMenu
+                ? "translate-x-0 opacity-100"
+                : "pointer-events-none -translate-x-3 opacity-0",
             )}
           >
             <MenuPager />
             <MobileBottomNav />
           </div>
-
           {!isMainMenu && (
             <div
               ref={detailScrollRef}

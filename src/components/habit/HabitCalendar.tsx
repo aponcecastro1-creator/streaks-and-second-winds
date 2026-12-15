@@ -26,7 +26,10 @@ export function HabitCalendar({ state, today }: { state: HabitState; today: stri
       <div className="flex max-w-full gap-1.5 overflow-x-auto pb-1 [touch-action:pan-x_pan-y]">
         <div className="mr-1 flex flex-col gap-1.5">
           {WEEKDAYS.map((d) => (
-            <div key={d} className="flex h-4 w-3 items-center font-mono text-[10px] text-muted-foreground sm:h-5">
+            <div
+              key={d}
+              className="flex h-4 w-3 items-center font-mono text-[10px] text-muted-foreground sm:h-5"
+            >
               {d}
             </div>
           ))}
@@ -54,7 +57,8 @@ export function HabitCalendar({ state, today }: { state: HabitState; today: stri
                     "h-4 w-4 rounded-[4px] sm:h-5 sm:w-5",
                     status === "checked" && "bg-progress shadow-glow-progress",
                     status === "missed" && "bg-regress/70",
-                    status === "pending" && "animate-pulse-ring border-2 border-midpoint bg-midpoint/20",
+                    status === "pending" &&
+                      "animate-pulse-ring border-2 border-midpoint bg-midpoint/20",
                     !status && !future && "bg-track/60",
                     !status && future && "border border-dashed border-border",
                   )}

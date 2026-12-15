@@ -7,38 +7,68 @@ describe("habit engine", () => {
   const masteryChecks = Array.from({ length: 69 }, (_, i) => addDays(start, i));
 
   it("counts the day reaching +66 as the first day in the summit", () => {
-    const s = computeHabitState({ startDate: start, goalDays: 66, checkDates: masteryChecks, today: addDays(start, 65) });
+    const s = computeHabitState({
+      startDate: start,
+      goalDays: 66,
+      checkDates: masteryChecks,
+      today: addDays(start, 65),
+    });
     expect(s.value).toBe(66);
     expect(s.masteryDays).toBe(1);
   });
 
   it("continues counting checked days at the cap without increasing the balance", () => {
-    const s = computeHabitState({ startDate: start, goalDays: 66, checkDates: masteryChecks, today: addDays(start, 68) });
+    const s = computeHabitState({
+      startDate: start,
+      goalDays: 66,
+      checkDates: masteryChecks,
+      today: addDays(start, 68),
+    });
     expect(s.value).toBe(66);
     expect(s.masteryDays).toBe(4);
   });
 
   it("does not count or reset a pending day at the summit", () => {
-    const s = computeHabitState({ startDate: start, goalDays: 66, checkDates: masteryChecks, today: addDays(start, 69) });
+    const s = computeHabitState({
+      startDate: start,
+      goalDays: 66,
+      checkDates: masteryChecks,
+      today: addDays(start, 69),
+    });
     expect(s.masteryDays).toBe(4);
     expect(s.phase.key).toBe("established");
   });
 
   it("resets mastery after an unmarked day ends and reduces the balance by one", () => {
-    const s = computeHabitState({ startDate: start, goalDays: 66, checkDates: masteryChecks, today: addDays(start, 70) });
+    const s = computeHabitState({
+      startDate: start,
+      goalDays: 66,
+      checkDates: masteryChecks,
+      today: addDays(start, 70),
+    });
     expect(s.value).toBe(65);
     expect(s.masteryDays).toBe(0);
     expect(s.phase.key).toBe("consolidating");
   });
 
   it("starts a new summit run when the best self is regained", () => {
-    const s = computeHabitState({ startDate: start, goalDays: 66, checkDates: [...masteryChecks, addDays(start, 70)], today: addDays(start, 70) });
+    const s = computeHabitState({
+      startDate: start,
+      goalDays: 66,
+      checkDates: [...masteryChecks, addDays(start, 70)],
+      today: addDays(start, 70),
+    });
     expect(s.value).toBe(66);
     expect(s.masteryDays).toBe(1);
   });
 
   it("removing today's mark restores the previous summit count", () => {
-    const s = computeHabitState({ startDate: start, goalDays: 66, checkDates: masteryChecks.slice(0, 68), today: addDays(start, 68) });
+    const s = computeHabitState({
+      startDate: start,
+      goalDays: 66,
+      checkDates: masteryChecks.slice(0, 68),
+      today: addDays(start, 68),
+    });
     expect(s.masteryDays).toBe(3);
     expect(s.checkedToday).toBe(false);
   });
@@ -87,13 +117,23 @@ describe("habit engine", () => {
       const d = new Date(Date.UTC(2026, 0, 1 + i));
       return d.toISOString().slice(0, 10);
     });
-    const s = computeHabitState({ startDate: start, goalDays: 64, checkDates: dates, today: dates[69]! });
+    const s = computeHabitState({
+      startDate: start,
+      goalDays: 64,
+      checkDates: dates,
+      today: dates[69]!,
+    });
     expect(s.value).toBe(64);
     expect(s.phase.key).toBe("established");
   });
 
   it("abandoning for goal days reaches the counterpart and stops there", () => {
-    const s = computeHabitState({ startDate: start, goalDays: 10, checkDates: [], today: "2026-01-20" });
+    const s = computeHabitState({
+      startDate: start,
+      goalDays: 10,
+      checkDates: [],
+      today: "2026-01-20",
+    });
     expect(s.value).toBe(-10);
     expect(s.phase.key).toBe("lost");
   });

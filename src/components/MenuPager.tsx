@@ -1,5 +1,12 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { Suspense, useEffect, useLayoutEffect, useRef, type MouseEvent, type TouchEvent } from "react";
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type MouseEvent,
+  type TouchEvent,
+} from "react";
 import { HabitsView } from "@/routes/_authenticated/habitos.index";
 import { BadgesView } from "@/routes/_authenticated/insignias";
 import { TimeView } from "@/routes/_authenticated/tiempo";
@@ -16,8 +23,7 @@ function hasOpenDialog() {
 
 function isHabitDragging() {
   return (
-    typeof document !== "undefined" &&
-    document.documentElement.hasAttribute("data-habit-dragging")
+    typeof document !== "undefined" && document.documentElement.hasAttribute("data-habit-dragging")
   );
 }
 
@@ -32,7 +38,9 @@ function isExcluded(target: EventTarget | null, container: HTMLElement | null) {
 }
 
 function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
 function getMenuIndex(pathname: string): MenuIndex {
@@ -73,7 +81,9 @@ export function MenuPager() {
     const track = trackRef.current;
     if (!track) return;
     track.style.transition =
-      animate && !prefersReducedMotion() ? "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)" : "none";
+      animate && !prefersReducedMotion()
+        ? "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)"
+        : "none";
     const offsetPct = index * -(100 / MENU_ROUTES.length);
     track.style.transform = `translate3d(${offsetPct}%, 0, 0)`;
   };

@@ -27,7 +27,13 @@ const TIER_CARD_ACCENT: Record<Tier, string> = {
   onyx: "border-emerald-400/75 shadow-[0_12px_28px_-10px_rgba(52,211,153,0.55)]",
 };
 
-export function BadgeNotificationProvider({ userId, children }: { userId: string; children: ReactNode }) {
+export function BadgeNotificationProvider({
+  userId,
+  children,
+}: {
+  userId: string;
+  children: ReactNode;
+}) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { today } = useToday();
@@ -83,7 +89,10 @@ export function BadgeNotificationProvider({ userId, children }: { userId: string
       prevSnapshotRef.current = stored;
     }
 
-    const { notices, nextSnapshot, changed } = diffBadgeSnapshots(prevSnapshotRef.current, summary.badges);
+    const { notices, nextSnapshot, changed } = diffBadgeSnapshots(
+      prevSnapshotRef.current,
+      summary.badges,
+    );
     if (changed) {
       prevSnapshotRef.current = nextSnapshot;
       writeBadgeSnapshot(userId, nextSnapshot);
@@ -96,7 +105,15 @@ export function BadgeNotificationProvider({ userId, children }: { userId: string
       setHasUnseen(true);
       writeUnseenBadges(userId, true);
     }
-  }, [habitsQuery.isSuccess, habitsQuery.data, focusQuery.isSuccess, focusQuery.data, today, userId, isBadgesPage]);
+  }, [
+    habitsQuery.isSuccess,
+    habitsQuery.data,
+    focusQuery.isSuccess,
+    focusQuery.data,
+    today,
+    userId,
+    isBadgesPage,
+  ]);
 
   const current = queue[0] ?? null;
 

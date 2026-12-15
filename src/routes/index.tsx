@@ -8,13 +8,19 @@ import { TugTrack } from "@/components/habit/TugTrack";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { clampValue, describePhase, getPhase } from "@/lib/habit-engine";
+import { readCachedAuthUser, saveCachedAuthUser } from "@/lib/offline-sync";
 
 export const Route = createFileRoute("/")({
   ssr: false,
   beforeLoad: async () => {
     if (typeof window === "undefined") return;
+    if (readCachedAuthUser()) {
+      throw redirect({ to: "/habitos", replace: true });
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
     const { data } = await supabase.auth.getSession();
-    if (data.session) {
+    if (data.session?.user) {
+      saveCachedAuthUser(data.session.user);
       throw redirect({ to: "/habitos", replace: true });
     }
   },
@@ -31,7 +37,8 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
       {
         property: "og:description",
-        content: "Cada día marcado te acerca a tu mejor versión; cada día olvidado, a tu peor versión.",
+        content:
+          "Cada día marcado te acerca a tu mejor versión; cada día olvidado, a tu peor versión.",
       },
     ],
   }),
@@ -41,11 +48,19 @@ export const Route = createFileRoute("/")({
 const DEMO_GOAL = 64;
 
 function Landing() {
-  const [signedIn, setSignedIn] = useState(false);
+  const [signedIn, setSignedIn] = useState(() => readCachedAuthUser() !== null);
   const [value, setValue] = useState(12);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+    if (readCachedAuthUser()) {
+      setSignedIn(true);
+      return;
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) saveCachedAuthUser(data.session.user);
+      setSignedIn(!!data.session);
+    });
   }, []);
 
   const phase = getPhase(value, DEMO_GOAL);
@@ -75,8 +90,8 @@ function Landing() {
               <span className="text-gradient-balance">la balanza.</span>
             </h1>
             <p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground">
-              Marca tu hábito y avanzas hacia quien quieres ser. Olvídalo un día y retrocedes, solo, hacia tu
-              peor versión.
+              Marca tu hábito y avanzas hacia quien quieres ser. Olvídalo un día y retrocedes, solo,
+              hacia tu peor versión.
             </p>
             <div className="mt-8 flex justify-center">
               <Button asChild variant="hero" size="xl">
@@ -88,14 +103,20 @@ function Landing() {
           </div>
 
           {/* Interactive demo */}
-          <div className="mx-auto mt-16 max-w-3xl animate-rise rounded-3xl border bg-card p-6 shadow-card sm:p-8" style={{ animationDelay: "150ms" }}>
+          <div
+            className="mx-auto mt-16 max-w-3xl animate-rise rounded-3xl border bg-card p-6 shadow-card sm:p-8"
+            style={{ animationDelay: "150ms" }}
+          >
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Pruébalo</p>
+                <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+                  Pruébalo
+                </p>
                 <h2 className="text-xl font-bold">Practicar guitarra · mejor versión en 64 días</h2>
               </div>
               <PhaseBadge phase={phase} />
             </div>
+
             <TugTrack
               value={value}
               goal={DEMO_GOAL}
@@ -106,6 +127,7 @@ function Landing() {
             <p className="mt-4 min-h-10 text-center text-sm text-muted-foreground">
               {describePhase(phase.key, "Saber tocar un instrumento", "Sin talento musical")}
             </p>
+
             <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Button
                 variant="progress"
@@ -183,10 +205,11 @@ function Rule({
       : tone === "regress"
         ? "bg-regress/10 text-regress border-regress/30"
         : "bg-midpoint/10 text-midpoint border-midpoint/30";
-
   return (
     <div className="rounded-2xl border bg-card p-6">
-      <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${toneClass}`}>{icon}</div>
+      <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${toneClass}`}>
+        {icon}
+      </div>
       <h3 className="mt-4 text-lg font-bold">{title}</h3>
       <p className="mt-1.5 text-sm text-muted-foreground">{text}</p>
     </div>

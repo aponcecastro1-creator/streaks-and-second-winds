@@ -79,7 +79,8 @@ export function HabitTrashDialog({ trigger }: { trigger: ReactNode }) {
             )}
           </div>
           <DialogDescription className="text-left">
-            Los hábitos que borres se guardan aquí para restablecerlos con su fecha de inicio y días marcados.
+            Los hábitos que borres se guardan aquí para restablecerlos con su fecha de inicio y días
+            marcados.
           </DialogDescription>
         </DialogHeader>
 
@@ -107,12 +108,15 @@ export function HabitTrashDialog({ trigger }: { trigger: ReactNode }) {
                       <HabitIcon name={entry.habit.icon} className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate font-semibold text-foreground" title={entry.habit.name}>
+                      <h3
+                        className="truncate font-semibold text-foreground"
+                        title={entry.habit.name}
+                      >
                         {entry.habit.name}
                       </h3>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {plural(checks, "marca", "marcas")} · Meta {entry.habit.goal_days} d · Inicio{" "}
-                        {formatDay(entry.habit.start_date, "d MMM yyyy")}
+                        {plural(checks, "marca", "marcas")} · Meta {entry.habit.goal_days} d ·
+                        Inicio {formatDay(entry.habit.start_date, "d MMM yyyy")}
                       </p>
                       <p className="mt-0.5 truncate text-[11px] text-muted-foreground/80">
                         Borrado el {formatShort(deletedDay)}

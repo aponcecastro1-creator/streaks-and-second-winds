@@ -8,14 +8,20 @@ const get = (s: ReturnType<typeof computeBadges>, id: string) => s.badges.find((
 describe("computeBadges", () => {
   it("no hay cuchara sube de rango con la mejor racha", () => {
     const start = "2026-01-01";
-    const s = computeBadges([{ startDate: start, goalDays: 66, checkDates: days(start, 21) }], addDays(start, 21));
+    const s = computeBadges(
+      [{ startDate: start, goalDays: 66, checkDates: days(start, 21) }],
+      addDays(start, 21),
+    );
     const b = get(s, "spoon") as ProgressiveBadge;
     expect(b.tier).toBe("silver");
     expect(b.next).toBe(45);
   });
 
   it("sin marcas no hay insignias", () => {
-    const s = computeBadges([{ startDate: "2026-01-01", goalDays: 10, checkDates: [] }], "2026-01-05");
+    const s = computeBadges(
+      [{ startDate: "2026-01-01", goalDays: 10, checkDates: [] }],
+      "2026-01-05",
+    );
     expect(s.unlocked).toBe(0);
   });
 
@@ -50,7 +56,7 @@ describe("computeBadges", () => {
     expect((get(sDay2Empty, "deepdive") as EpicBadge).count).toBe(0);
     expect((get(sDay2Empty, "deepdive") as EpicBadge).progress?.value).toBe(0);
 
-        const day2Sessions = [
+    const day2Sessions = [
       ...day1Sessions,
       { habitId: null, durationSeconds: 50 * 60, completedAt: day2SessionA },
       { habitId: null, durationSeconds: 70 * 60, completedAt: day2SessionB },
@@ -64,7 +70,6 @@ describe("computeBadges", () => {
     expect((get(sDay3Reset, "zenith") as EpicBadge).progress?.value).toBe(0);
     expect((get(sDay3Reset, "deepdive") as EpicBadge).count).toBe(2); // <- Línea 65: cambiar 1 por 2
     expect((get(sDay3Reset, "deepdive") as EpicBadge).progress?.value).toBe(0);
-
   });
 
   it("maestro del constructo solo cuenta hábitos positivos marcados el mismo día y reinicia su progreso diario", () => {

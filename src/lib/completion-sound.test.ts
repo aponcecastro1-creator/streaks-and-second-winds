@@ -77,11 +77,8 @@ describe("completion sound", () => {
 
   it("unlocks audio from the interaction and plays a two-note chime at the audible peak", async () => {
     const { context, oscillators, gains } = installAudioContext("suspended");
-    const {
-      playCompletionSound,
-      prepareCompletionSound,
-      COMPLETION_SOUND_PEAK,
-    } = await import("./completion-sound");
+    const { playCompletionSound, prepareCompletionSound, COMPLETION_SOUND_PEAK } =
+      await import("./completion-sound");
 
     prepareCompletionSound();
     playCompletionSound();

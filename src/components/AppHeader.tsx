@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useBadgeNotifications } from "@/lib/badge-notifications";
 import { applyNeonTheme, clearActiveNeonTheme } from "@/lib/neon-theme";
+import { clearCachedAuthUser } from "@/lib/offline-sync";
 import { InstallAppButton } from "./InstallAppButton";
 import { Logo } from "./Logo";
 import { ThemeSettingsDialog } from "./ThemeSettingsDialog";
@@ -25,9 +26,10 @@ export function AppHeader() {
   const signOut = async () => {
     await queryClient.cancelQueries();
     queryClient.clear();
+    clearCachedAuthUser();
     clearActiveNeonTheme();
     applyNeonTheme("lime");
-    await supabase.auth.signOut();
+    await supabase.auth.signOut().catch(() => {});
     navigate({ to: "/auth", replace: true });
   };
 
@@ -35,10 +37,8 @@ export function AppHeader() {
     <header className="sticky top-0 z-30 shrink-0 border-b bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
         <Logo />
-        <nav
-          className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3"
-          aria-label="Secciones"
-        >
+
+        <nav className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3" aria-label="Secciones">
           <div className="hidden items-center gap-1 rounded-full border border-border/70 bg-muted/50 p-1 sm:flex">
             <Link
               to="/habitos"

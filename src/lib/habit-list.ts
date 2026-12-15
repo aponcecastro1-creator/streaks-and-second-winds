@@ -55,11 +55,7 @@ export function applyHabitOrder<T extends { id: string }>(
   return ordered;
 }
 
-export function moveHabitId(
-  ids: readonly string[],
-  activeId: string,
-  toIndex: number,
-): string[] {
+export function moveHabitId(ids: readonly string[], activeId: string, toIndex: number): string[] {
   const fromIndex = ids.indexOf(activeId);
   if (fromIndex === -1 || ids.length === 0) return [...ids];
 

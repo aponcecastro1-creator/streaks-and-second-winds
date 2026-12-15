@@ -38,7 +38,9 @@ export function PhaseLadder({
                 />
                 <span
                   className="truncate text-sm font-semibold"
-                  title={p.key === "established" ? identity : p.key === "lost" ? counterpart : p.label}
+                  title={
+                    p.key === "established" ? identity : p.key === "lost" ? counterpart : p.label
+                  }
                 >
                   {p.key === "established" ? identity : p.key === "lost" ? counterpart : p.label}
                 </span>

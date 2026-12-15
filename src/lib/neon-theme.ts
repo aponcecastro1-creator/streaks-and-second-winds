@@ -163,10 +163,8 @@ export function persistNeonThemeForSession(theme: NeonThemeId, userId?: string |
   saveNeonTheme(theme, userId);
 
   if (userId && (typeof navigator === "undefined" || navigator.onLine)) {
-    void supabase.auth
-      .updateUser({ data: { neon_theme: theme } })
-      .catch(() => {
-        // Offline or transient network error; local preference remains active.
-      });
+    void supabase.auth.updateUser({ data: { neon_theme: theme } }).catch(() => {
+      // Offline or transient network error; local preference remains active.
+    });
   }
 }

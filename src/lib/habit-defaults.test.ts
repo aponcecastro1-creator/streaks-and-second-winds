@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_GOAL_DAYS,
-  GOAL_PRESETS,
-  MAX_GOAL_DAYS,
-  MIN_GOAL_DAYS,
-} from "./habit-defaults";
+import { DEFAULT_GOAL_DAYS, GOAL_PRESETS, MAX_GOAL_DAYS, MIN_GOAL_DAYS } from "./habit-defaults";
 
 describe("habit form defaults", () => {
   it("defaults a new habit to 66 days", () => {

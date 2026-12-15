@@ -60,16 +60,30 @@ export function HabitDetailBody({
         <div className="mt-6 flex flex-col items-center justify-between gap-4 border-t pt-5 sm:flex-row">
           <p className="text-center text-sm text-muted-foreground sm:text-left">
             {state.checkedToday ? (
-              <span className="text-progress">Hoy ya sumaste +1. Vuelve mañana para seguir avanzando.</span>
+              <span className="text-progress">
+                Hoy ya sumaste +1. Vuelve mañana para seguir avanzando.
+              </span>
             ) : (
               <>
-                Quedan <span className="font-semibold text-midpoint">{hoursLeft} h {minutesLeft} min</span>. Si no
-                marcas hoy, retrocederás a{" "}
-                <span className="font-mono text-regress">{signed(Math.max(-state.goal, state.value - 1))}</span>.
+                Quedan{" "}
+                <span className="font-semibold text-midpoint">
+                  {hoursLeft} h {minutesLeft} min
+                </span>
+                . Si no marcas hoy, retrocederás a{" "}
+                <span className="font-mono text-regress">
+                  {signed(Math.max(-state.goal, state.value - 1))}
+                </span>
+                .
               </>
             )}
           </p>
-          <CheckTodayButton habit={habit} state={state} today={today} size="xl" className="w-full sm:w-auto" />
+          <CheckTodayButton
+            habit={habit}
+            state={state}
+            today={today}
+            size="xl"
+            className="w-full sm:w-auto"
+          />
         </div>
       </section>
 
@@ -100,7 +114,9 @@ export function HabitDetailBody({
       {/* Two futures */}
       <section>
         <h2 className="text-xl font-bold sm:text-2xl">Dos futuros posibles</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Lo que pasa si sigues… y lo que pasa si lo dejas hoy.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Lo que pasa si sigues… y lo que pasa si lo dejas hoy.
+        </p>
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
           <div className="min-w-0 rounded-2xl border border-progress/30 bg-progress/5 p-5 [overflow-wrap:anywhere] sm:p-6">
             <div className="flex items-center gap-2 text-progress">
@@ -109,12 +125,14 @@ export function HabitDetailBody({
             </div>
             {state.daysToIdentity === 0 ? (
               <p className="mt-3 text-sm">
-                Ya eres <strong className="text-progress">"{habit.identity_label}"</strong>. Cada día marcado lo
-                mantiene; cada día sin marcar te aleja.
+                Ya eres <strong className="text-progress">"{habit.identity_label}"</strong>. Cada
+                día marcado lo mantiene; cada día sin marcar te aleja.
               </p>
             ) : (
               <>
-                <p className="mt-3 font-mono text-4xl font-bold text-progress">{state.daysToIdentity}</p>
+                <p className="mt-3 font-mono text-4xl font-bold text-progress">
+                  {state.daysToIdentity}
+                </p>
                 <p className="text-sm text-muted-foreground">días seguidos más</p>
                 <p className="mt-3 text-sm">
                   El <strong>{state.identityDate && formatDay(state.identityDate)}</strong> serás{" "}
@@ -131,8 +149,8 @@ export function HabitDetailBody({
             </div>
             {state.daysToCounterpartIfAbandoned === 0 ? (
               <p className="mt-3 text-sm">
-                Ya eres <strong className="text-regress">"{habit.counterpart_label}"</strong>. Marca hoy para empezar
-                a volver.
+                Ya eres <strong className="text-regress">"{habit.counterpart_label}"</strong>. Marca
+                hoy para empezar a volver.
               </p>
             ) : (
               <ul className="mt-3 space-y-3 text-sm">
@@ -140,9 +158,13 @@ export function HabitDetailBody({
                   <li className="flex gap-3">
                     <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-midpoint" />
                     <span>
-                      En <strong className="font-mono">{plural(state.daysToMidpointIfAbandoned, "día", "días")}</strong>{" "}
+                      En{" "}
+                      <strong className="font-mono">
+                        {plural(state.daysToMidpointIfAbandoned, "día", "días")}
+                      </strong>{" "}
                       ({formatDay(state.midpointDate)}) vuelves al{" "}
-                      <strong className="text-midpoint">punto medio</strong>: todo lo ganado, perdido.
+                      <strong className="text-midpoint">punto medio</strong>: todo lo ganado,
+                      perdido.
                     </span>
                   </li>
                 )}
@@ -175,7 +197,9 @@ export function HabitDetailBody({
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
           <div>
             <h2 className="text-xl font-bold">Evolución</h2>
-            <p className="text-sm text-muted-foreground">Línea continua: tu historia. Punteadas: si sigues o si paras.</p>
+            <p className="text-sm text-muted-foreground">
+              Línea continua: tu historia. Punteadas: si sigues o si paras.
+            </p>
           </div>
           <span className="font-mono text-xs text-muted-foreground">Meta ±{state.goal}</span>
         </div>
@@ -196,7 +220,9 @@ export function HabitDetailBody({
       <section className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="min-w-0 overflow-hidden rounded-3xl border bg-card p-4 shadow-card sm:p-6">
           <h2 className="text-xl font-bold">Calendario</h2>
-          <p className="mb-4 text-sm text-muted-foreground">Cada día cuenta: verde suma, rojo resta.</p>
+          <p className="mb-4 text-sm text-muted-foreground">
+            Cada día cuenta: verde suma, rojo resta.
+          </p>
           <HabitCalendar state={state} today={today} />
         </div>
         <div className="min-w-0 rounded-3xl border bg-card p-4 shadow-card sm:p-6">
@@ -354,14 +380,24 @@ export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
             <HabitFormDialog
               habit={habit}
               trigger={
-                <Button variant="outline" size="icon" aria-label="Editar hábito" className="h-9 w-9">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Editar hábito"
+                  className="h-9 w-9"
+                >
                   <Pencil className="h-4 w-4" />
                 </Button>
               }
             />
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="Eliminar hábito" className="h-9 w-9">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Eliminar hábito"
+                  className="h-9 w-9"
+                >
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </AlertDialogTrigger>
@@ -369,7 +405,8 @@ export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
                 <AlertDialogHeader>
                   <AlertDialogTitle>¿Mover "{habit.name}" a la papelera?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Podrás restablecerlo más adelante con su fecha de inicio y días marcados desde la papelera.
+                    Podrás restablecerlo más adelante con su fecha de inicio y días marcados desde
+                    la papelera.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -388,7 +425,10 @@ export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
       </header>
 
       {/* Full-Screen Scrollable Content */}
-      <div ref={scrollRef} className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+      <div
+        ref={scrollRef}
+        className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+      >
         <main className="mx-auto w-full max-w-5xl overflow-x-clip px-4 pb-20 pt-5 sm:px-6 sm:pt-7">
           {/* Original Hero Habit Header */}
           <section className="mb-6 flex items-start gap-3 sm:items-center sm:gap-4">

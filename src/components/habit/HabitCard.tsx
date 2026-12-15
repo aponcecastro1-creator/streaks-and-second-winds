@@ -36,7 +36,8 @@ export function HabitCard({
         "group min-w-0 select-none overflow-hidden rounded-2xl border bg-card shadow-card transition-colors [-webkit-touch-callout:none] hover:border-foreground/20",
         !disableEntranceAnimation && "animate-rise",
         compact ? "p-3" : "p-4 sm:p-6",
-        established && "border-progress/50 bg-progress/5 shadow-glow-progress hover:border-progress/70",
+        established &&
+          "border-progress/50 bg-progress/5 shadow-glow-progress hover:border-progress/70",
       )}
       style={disableEntranceAnimation ? undefined : { animationDelay: `${index * 60}ms` }}
       data-checked-today={state.checkedToday}
@@ -170,7 +171,9 @@ export function HabitCard({
             <div className="flex flex-wrap items-center gap-4 text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <Flame className="h-4 w-4 text-midpoint" />
-                <span className="font-mono font-semibold text-foreground">{state.currentStreak}</span>{" "}
+                <span className="font-mono font-semibold text-foreground">
+                  {state.currentStreak}
+                </span>{" "}
                 racha
               </span>
               <span className="inline-flex items-center gap-1.5">

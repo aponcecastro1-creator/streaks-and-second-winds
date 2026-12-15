@@ -11,11 +11,14 @@ vi.mock("@/components/HabitRecommendations", () => ({ HabitRecommendations: () =
 
 describe("Aviso de la guía", () => {
   beforeEach(() => {
-    vi.stubGlobal("ResizeObserver", class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     vi.useFakeTimers();
     window.sessionStorage.clear();
     route.pathname = "/habitos";
@@ -27,10 +30,18 @@ describe("Aviso de la guía", () => {
   });
 
   it("desaparece después de exactamente 3 segundos incluso en StrictMode", () => {
-    render(<StrictMode><HabitGuideButton /></StrictMode>);
-    act(() => { vi.advanceTimersByTime(2999); });
+    render(
+      <StrictMode>
+        <HabitGuideButton />
+      </StrictMode>,
+    );
+    act(() => {
+      vi.advanceTimersByTime(2999);
+    });
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
-    act(() => { vi.advanceTimersByTime(1); });
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
@@ -41,11 +52,15 @@ describe("Aviso de la guía", () => {
     route.pathname = "/habitos";
     view.rerender(<HabitGuideButton />);
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
-    act(() => { vi.advanceTimersByTime(3000); });
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
     view.unmount();
     render(<HabitGuideButton />);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-    act(() => { screen.getByRole("button", { name: "Guía de hábitos" }).focus(); });
+    act(() => {
+      screen.getByRole("button", { name: "Guía de hábitos" }).focus();
+    });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 });

@@ -24,9 +24,7 @@ interface Props {
 
 export function ThemeSettingsDialog({ userId, userMetadata }: Props) {
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<NeonThemeId>(() =>
-    readNeonTheme(userId, userMetadata),
-  );
+  const [selected, setSelected] = useState<NeonThemeId>(() => readNeonTheme(userId, userMetadata));
 
   useEffect(() => {
     setSelected(readNeonTheme(userId, userMetadata));
@@ -121,15 +119,11 @@ export function ThemeSettingsDialog({ userId, userMetadata }: Props) {
 
         <p className="rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
           Los colores de <span className="font-semibold text-regress">Peor versión</span>,{" "}
-          <span className="font-semibold text-midpoint">racha</span> y tus medallas se mantienen fijos.
+          <span className="font-semibold text-midpoint">racha</span> y tus medallas se mantienen
+          fijos.
         </p>
 
-        <Button
-          type="button"
-          variant="progress"
-          className="w-full"
-          onClick={() => setOpen(false)}
-        >
+        <Button type="button" variant="progress" className="w-full" onClick={() => setOpen(false)}>
           Listo
         </Button>
       </DialogContent>

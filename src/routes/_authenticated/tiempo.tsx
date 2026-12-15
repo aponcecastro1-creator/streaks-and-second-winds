@@ -95,14 +95,16 @@ export const Route = createFileRoute("/_authenticated/tiempo")({
       { title: "Tiempo de enfoque — Balance" },
       {
         name: "description",
-        content: "Registra sesiones de enfoque con temporizador o cronómetro conectadas a tus hábitos.",
+        content:
+          "Registra sesiones de enfoque con temporizador o cronómetro conectadas a tus hábitos.",
       },
       { property: "og:title", content: "Tiempo de enfoque — Balance" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       {
         property: "og:description",
-        content: "Registra sesiones de enfoque con temporizador o cronómetro conectadas a tus hábitos.",
+        content:
+          "Registra sesiones de enfoque con temporizador o cronómetro conectadas a tus hábitos.",
       },
     ],
   }),
@@ -265,7 +267,9 @@ export function TimeView() {
       setNow(Date.now());
 
       const currentHabitsById = habitsByIdRef.current;
-      const validHabit = snapshot.habitId ? currentHabitsById.get(snapshot.habitId) ?? null : null;
+      const validHabit = snapshot.habitId
+        ? (currentHabitsById.get(snapshot.habitId) ?? null)
+        : null;
       const sessionTitle = validHabit?.name || snapshot.label.trim() || "Sesión de enfoque";
 
       if (shouldRingAlarm && snapshot.mode === "timer") {
@@ -375,7 +379,7 @@ export function TimeView() {
   const progressRatio = getProgressRatio(timerState, now);
   const strokeDashoffset = RING_CIRCUMFERENCE * (1 - progressRatio);
   const isBusy = timerState.status !== "idle";
-  const selectedHabit = timerState.habitId ? habitsById.get(timerState.habitId) ?? null : null;
+  const selectedHabit = timerState.habitId ? (habitsById.get(timerState.habitId) ?? null) : null;
 
   const missingAnyNativePermission =
     Capacitor.isNativePlatform() &&
@@ -715,7 +719,13 @@ export function TimeView() {
                 {timerState.status === "paused" ? "Reanudar" : "Iniciar enfoque"}
               </Button>
             ) : (
-              <Button type="button" variant="outline" size="lg" onClick={pause} className="min-w-36">
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                onClick={pause}
+                className="min-w-36"
+              >
                 <Pause className="h-4 w-4" />
                 Pausar
               </Button>
@@ -742,18 +752,16 @@ export function TimeView() {
             )}
           </div>
 
-          {timerState.mode === "timer" &&
-            timerState.status === "running" &&
-            scheduledAlarmInfo && (
-              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-progress/30 bg-progress/10 px-3 py-1 font-mono text-[11px] font-medium text-progress">
-                <Bell className="h-3 w-3" />
-                {scheduledAlarmInfo.exact ? "Alarma exacta" : "Alarma programada"} ·{" "}
-                {new Date(scheduledAlarmInfo.triggerAtMs).toLocaleTimeString("es-MX", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </p>
-            )}
+          {timerState.mode === "timer" && timerState.status === "running" && scheduledAlarmInfo && (
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-progress/30 bg-progress/10 px-3 py-1 font-mono text-[11px] font-medium text-progress">
+              <Bell className="h-3 w-3" />
+              {scheduledAlarmInfo.exact ? "Alarma exacta" : "Alarma programada"} ·{" "}
+              {new Date(scheduledAlarmInfo.triggerAtMs).toLocaleTimeString("es-MX", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </p>
+          )}
         </div>
 
         {/* Habit Link & Optional Label */}
@@ -799,7 +807,9 @@ export function TimeView() {
                 id="focus-label"
                 disabled={isBusy || Boolean(timerState.habitId)}
                 maxLength={60}
-                placeholder={selectedHabit ? selectedHabit.name : "Ej. Lectura, estudio, proyecto..."}
+                placeholder={
+                  selectedHabit ? selectedHabit.name : "Ej. Lectura, estudio, proyecto..."
+                }
                 value={selectedHabit ? selectedHabit.name : timerState.label}
                 onChange={(e) => {
                   const value = e.target.value;
@@ -811,7 +821,10 @@ export function TimeView() {
 
           {selectedHabit && (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5">
-              <Label htmlFor="auto-check-habit" className="cursor-pointer text-xs leading-snug sm:text-sm">
+              <Label
+                htmlFor="auto-check-habit"
+                className="cursor-pointer text-xs leading-snug sm:text-sm"
+              >
                 Marcar automáticamente <strong>«{selectedHabit.name}»</strong> hoy al terminar
               </Label>
               <Switch
@@ -906,7 +919,8 @@ export function TimeView() {
         <h2 className="text-base font-bold">Sesiones de hoy</h2>
         {todaySessions.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">
-            Aún no registras sesiones de enfoque hoy. Inicia el temporizador o cronómetro arriba para sumar tu primera sesión.
+            Aún no registras sesiones de enfoque hoy. Inicia el temporizador o cronómetro arriba
+            para sumar tu primera sesión.
           </p>
         ) : (
           <ul className="mt-3 divide-y divide-border/70">
@@ -1135,7 +1149,12 @@ export function TimeView() {
                 </>
               )}
             </Button>
-            <Button type="button" variant="hero" size="sm" onClick={() => setAlarmDialogOpen(false)}>
+            <Button
+              type="button"
+              variant="hero"
+              size="sm"
+              onClick={() => setAlarmDialogOpen(false)}
+            >
               Listo
             </Button>
           </DialogFooter>

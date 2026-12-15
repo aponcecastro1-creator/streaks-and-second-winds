@@ -4,7 +4,8 @@ import { menuSwipeDestination } from "@/lib/menu-swipe";
 import { menuTransition } from "@/lib/menu-transition";
 
 const MAIN_MENUS = new Set(["/habitos", "/tiempo", "/insignias"]);
-const excluded = 'input, textarea, select, [role="slider"], [role="dialog"], [role="listbox"], [data-no-swipe], [contenteditable="true"]';
+const excluded =
+  'input, textarea, select, [role="slider"], [role="dialog"], [role="listbox"], [data-no-swipe], [contenteditable="true"]';
 
 function hasOpenDialog() {
   return document.querySelector('[role="dialog"]:not([data-state="closed"])') !== null;
@@ -13,8 +14,16 @@ function hasOpenDialog() {
 function isExcluded(target: EventTarget, container: HTMLElement) {
   if (!(target instanceof Element) || target.closest(excluded)) return true;
   // Preserve gestures in calendars and other independently scrolling tools.
-  for (let element: Element | null = target; element && element !== container; element = element.parentElement) {
-    if (element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)) return true;
+  for (
+    let element: Element | null = target;
+    element && element !== container;
+    element = element.parentElement
+  ) {
+    if (
+      element.scrollWidth > element.clientWidth &&
+      /auto|scroll/.test(getComputedStyle(element).overflowX)
+    )
+      return true;
   }
   return false;
 }
@@ -24,14 +33,22 @@ export function useMenuSwipe() {
   const navigate = useNavigate();
   const gesture = useRef<{ x: number; y: number; path: string } | null>(null);
   const suppressClickUntil = useRef(0);
-  const cancel = () => { gesture.current = null; };
+  const cancel = () => {
+    gesture.current = null;
+  };
 
   return {
     onTouchStartCapture(event: TouchEvent<HTMLDivElement>) {
       cancel();
       suppressClickUntil.current = 0;
       const touch = event.touches[0];
-      if (!touch || event.touches.length !== 1 || hasOpenDialog() || isExcluded(event.target, event.currentTarget)) return;
+      if (
+        !touch ||
+        event.touches.length !== 1 ||
+        hasOpenDialog() ||
+        isExcluded(event.target, event.currentTarget)
+      )
+        return;
       const normalized = pathname.replace(/\/$/, "");
       if (!MAIN_MENUS.has(normalized)) return;
       gesture.current = { x: touch.clientX, y: touch.clientY, path: normalized };

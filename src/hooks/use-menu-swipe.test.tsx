@@ -8,14 +8,28 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => state.navigate,
 }));
 
-function Harness({ onClick = () => {}, dialog = false }: { onClick?: () => void; dialog?: boolean }) {
+function Harness({
+  onClick = () => {},
+  dialog = false,
+}: {
+  onClick?: () => void;
+  dialog?: boolean;
+}) {
   return (
     <div {...useMenuSwipe()}>
       <button onClick={onClick}>Acción</button>
-      <a href="/habitos/example" onClick={onClick}>Detalle</a>
+      <a href="/habitos/example" onClick={onClick}>
+        Detalle
+      </a>
       <input aria-label="Texto" />
-      <div data-testid="scroll" style={{ overflowX: "auto" }}>Calendario</div>
-      {dialog && <div role="dialog" data-state="open"><button>Editar</button></div>}
+      <div data-testid="scroll" style={{ overflowX: "auto" }}>
+        Calendario
+      </div>
+      {dialog && (
+        <div role="dialog" data-state="open">
+          <button>Editar</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -23,7 +37,10 @@ function Harness({ onClick = () => {}, dialog = false }: { onClick?: () => void;
 function swipe(target: Element, dx = -100, dy = 0) {
   fireEvent.touchStart(target, { touches: [{ clientX: 200, clientY: 100 }] });
   fireEvent.touchMove(target, { touches: [{ clientX: 200 + dx, clientY: 100 + dy }] });
-  fireEvent.touchEnd(target, { touches: [], changedTouches: [{ clientX: 200 + dx, clientY: 100 + dy }] });
+  fireEvent.touchEnd(target, {
+    touches: [],
+    changedTouches: [{ clientX: 200 + dx, clientY: 100 + dy }],
+  });
 }
 
 beforeEach(() => {
@@ -39,7 +56,10 @@ describe("menu swipe interactions", () => {
     const button = screen.getByRole("button", { name: "Acción" });
     swipe(button);
     fireEvent.click(button);
-    expect(state.navigate).toHaveBeenCalledWith({ to: "/tiempo", viewTransition: { types: ["menu-forward"] } });
+    expect(state.navigate).toHaveBeenCalledWith({
+      to: "/tiempo",
+      viewTransition: { types: ["menu-forward"] },
+    });
     expect(action).not.toHaveBeenCalled();
   });
 
@@ -50,7 +70,10 @@ describe("menu swipe interactions", () => {
     const link = screen.getByRole("link");
     swipe(link, 100);
     fireEvent.click(link);
-    expect(state.navigate).toHaveBeenCalledWith({ to: "/habitos", viewTransition: { types: ["menu-backward"] } });
+    expect(state.navigate).toHaveBeenCalledWith({
+      to: "/habitos",
+      viewTransition: { types: ["menu-backward"] },
+    });
     expect(action).not.toHaveBeenCalled();
   });
 

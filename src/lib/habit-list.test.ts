@@ -20,9 +20,9 @@ describe("habit list ordering", () => {
   });
 
   it("shows only current best-self habits in the established filter", () => {
-    expect(filterHabits(habitsByPhase, "established", (h) => h.established).map((h) => h.id)).toEqual([
-      "summit",
-    ]);
+    expect(
+      filterHabits(habitsByPhase, "established", (h) => h.established).map((h) => h.id),
+    ).toEqual(["summit"]);
   });
 
   it("includes building and regressing habits in the on-the-way filter", () => {
@@ -46,12 +46,7 @@ describe("habit list ordering", () => {
       "done-a",
       "done-b",
     ]);
-    expect(habits.map((habit) => habit.id)).toEqual([
-      "done-a",
-      "pending-a",
-      "done-b",
-      "pending-b",
-    ]);
+    expect(habits.map((habit) => habit.id)).toEqual(["done-a", "pending-a", "done-b", "pending-b"]);
   });
 
   it("applies saved manual order and appends new habits at the end", () => {

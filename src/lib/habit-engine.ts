@@ -47,13 +47,7 @@ export interface TimelinePoint {
 }
 
 export type PhaseKey =
-  | "lost"
-  | "fading"
-  | "slipping"
-  | "midpoint"
-  | "building"
-  | "consolidating"
-  | "established";
+  "lost" | "fading" | "slipping" | "midpoint" | "building" | "consolidating" | "established";
 
 export type PhaseTone = "regress" | "midpoint" | "progress";
 
@@ -146,7 +140,12 @@ export function clampValue(value: number, goal: number): number {
   return Math.max(-goal, Math.min(goal, value));
 }
 
-export function computeHabitState({ startDate, goalDays, checkDates, today }: HabitInput): HabitState {
+export function computeHabitState({
+  startDate,
+  goalDays,
+  checkDates,
+  today,
+}: HabitInput): HabitState {
   const goal = Math.max(1, Math.floor(goalDays));
   const checks = new Set(checkDates);
   const points: TimelinePoint[] = [];
@@ -200,7 +199,9 @@ export function computeHabitState({ startDate, goalDays, checkDates, today }: Ha
   // Continue: marking today (if pending) counts as the first of the needed days.
   const daysToIdentity = goal - value;
   const identityDate =
-    daysToIdentity === 0 ? null : addDays(today, checkedToday ? daysToIdentity : daysToIdentity - 1);
+    daysToIdentity === 0
+      ? null
+      : addDays(today, checkedToday ? daysToIdentity : daysToIdentity - 1);
 
   // Abandon: the first penalty lands when today ends (if unmarked) or when tomorrow ends.
   const firstPenaltyOffset = checkedToday ? 1 : 0;

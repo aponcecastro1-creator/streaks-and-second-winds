@@ -13,9 +13,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { DEFAULT_GOAL_DAYS, GOAL_PRESETS, MAX_GOAL_DAYS, MIN_GOAL_DAYS } from "@/lib/habit-defaults";
+import {
+  DEFAULT_GOAL_DAYS,
+  GOAL_PRESETS,
+  MAX_GOAL_DAYS,
+  MIN_GOAL_DAYS,
+} from "@/lib/habit-defaults";
 import { HABIT_ICONS } from "@/lib/habit-icons";
-import { useCreateHabit, useUpdateHabit, type HabitFormValues, type HabitRow } from "@/lib/habits-api";
+import {
+  useCreateHabit,
+  useUpdateHabit,
+  type HabitFormValues,
+  type HabitRow,
+} from "@/lib/habits-api";
 import { cn } from "@/lib/utils";
 import { TugTrack } from "./TugTrack";
 
@@ -189,8 +199,9 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
                 counterpartLabel={values.counterpart_label || "Peor versión"}
               />
               <p className="mt-2 text-xs text-muted-foreground">
-                Empiezas en el punto medio. {values.goal_days || "N"} días marcados te llevan a la mejor versión;{" "}
-                {values.goal_days || "N"} días sin marcar te llevan a la peor versión.
+                Empiezas en el punto medio. {values.goal_days || "N"} días marcados te llevan a la
+                mejor versión; {values.goal_days || "N"} días sin marcar te llevan a la peor
+                versión.
               </p>
             </div>
           </div>

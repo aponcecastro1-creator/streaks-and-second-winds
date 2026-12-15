@@ -13,7 +13,10 @@ import {
 import {
   createHabitOffline,
   deleteHabitOffline,
+  getCachedUserIdSync,
   getCurrentUserId,
+  hasOfflineHabitsCache,
+  hasPendingOfflineOperations,
   isOfflineOrNetworkError,
   readOfflineHabits,
   restoreHabitOffline,
@@ -38,6 +41,13 @@ export interface HabitFormValues {
 export const habitsQueryOptions = () =>
   queryOptions({
     queryKey: ["habits"],
+    staleTime: 30_000,
+    gcTime: 1000 * 60 * 60 * 24,
+    initialData: () => {
+      const userId = getCachedUserIdSync();
+      return userId && hasOfflineHabitsCache(userId) ? readOfflineHabits(userId) : undefined;
+    },
+    initialDataUpdatedAt: 0,
     queryFn: async (): Promise<HabitWithChecks[]> => {
       const userId = await getCurrentUserId();
       if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -45,6 +55,9 @@ export const habitsQueryOptions = () =>
       }
       try {
         await syncOfflineQueue();
+        if (userId && hasPendingOfflineOperations(userId)) {
+          return readOfflineHabits(userId);
+        }
         const { data, error } = await supabase
           .from("habits")
           .select("*, habit_checks(check_date)")
@@ -100,7 +113,9 @@ export function useCreateHabit() {
 
         const created: HabitWithChecks = {
           ...(data as HabitRow),
-          habit_checks: Array.isArray((data as { habit_checks?: { check_date: string }[] }).habit_checks)
+          habit_checks: Array.isArray(
+            (data as { habit_checks?: { check_date: string }[] }).habit_checks,
+          )
             ? (data as { habit_checks: { check_date: string }[] }).habit_checks
             : [],
         };
@@ -113,7 +128,6 @@ export function useCreateHabit() {
           const next = qc.getQueryData<HabitWithChecks[]>(["habits"]);
           if (next) saveOfflineHabits(userId, next);
         }
-
         return created;
       } catch (error) {
         if (userId && isOfflineOrNetworkError(error)) {

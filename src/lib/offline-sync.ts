@@ -1,10 +1,12 @@
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
+import type { User } from "@supabase/supabase-js";
 import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import type { HabitFormValues, HabitWithChecks } from "./habits-api";
+import { readHabitTrash } from "./habit-trash";
 
 export type FocusMode = "timer" | "stopwatch";
 export type FocusSessionRow = Database["public"]["Tables"]["focus_sessions"]["Row"];
@@ -12,6 +14,8 @@ export type FocusSessionRow = Database["public"]["Tables"]["focus_sessions"]["Ro
 const CACHE_PREFIX = "balance:offline:habits:";
 const FOCUS_CACHE_PREFIX = "balance:offline:focus:";
 const QUEUE_PREFIX = "balance:offline:queue:";
+const SESSION_USER_KEY = "balance:offline:session-user";
+
 const VALID_MUTATION_TYPES = new Set<string>([
   "createHabit",
   "updateHabit",
@@ -77,21 +81,100 @@ function uid(): string {
 
 export function isOfflineOrNetworkError(error: unknown): boolean {
   if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+  if (typeof error === "object" && error !== null) {
+    const name = "name" in error ? String((error as { name: unknown }).name) : "";
+    if (name === "AbortError" || name === "TimeoutError" || name === "AuthRetryableFetchError") {
+      return true;
+    }
+    if ("status" in error && (error as { status: unknown }).status === 0) {
+      return true;
+    }
+  }
   const message =
     error instanceof Error
       ? error.message
       : typeof error === "object" && error !== null && "message" in error
         ? String((error as { message: unknown }).message)
         : "";
-  return /failed to fetch|networkerror|network request failed|load failed|fetch|timeout|econnrefused/i.test(
+  return /failed to fetch|networkerror|network request failed|load failed|fetch|timeout|timed out|abort|econnrefused|err_internet|err_name_not_resolved|offline/i.test(
     message,
   );
 }
 
+function isValidCachedUser(value: unknown): value is User {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { id?: unknown }).id === "string" &&
+    (value as { id: string }).id.length > 0
+  );
+}
+
+export function readCachedAuthUser(): User | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const directRaw = window.localStorage.getItem(SESSION_USER_KEY);
+    if (directRaw) {
+      const parsed = JSON.parse(directRaw) as unknown;
+      if (isValidCachedUser(parsed)) return parsed;
+    }
+
+    // Fallback: migrate an existing Supabase session persisted before this update.
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (!key || !/^sb-.*-auth-token$/.test(key)) continue;
+      const tokenRaw = window.localStorage.getItem(key);
+      if (!tokenRaw) continue;
+      const parsed = JSON.parse(tokenRaw) as {
+        user?: unknown;
+        currentSession?: { user?: unknown };
+      };
+      const candidate = parsed?.user ?? parsed?.currentSession?.user;
+      if (isValidCachedUser(candidate)) {
+        writeJson(SESSION_USER_KEY, candidate);
+        return candidate;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function saveCachedAuthUser(user: User | null): void {
+  if (typeof window === "undefined") return;
+  if (!isValidCachedUser(user)) {
+    clearCachedAuthUser();
+    return;
+  }
+  writeJson(SESSION_USER_KEY, user);
+}
+
+export function clearCachedAuthUser(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(SESSION_USER_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+}
+
+export function getCachedUserIdSync(): string | null {
+  return readCachedAuthUser()?.id ?? null;
+}
+
 export async function getCurrentUserId(): Promise<string | null> {
+  const cachedId = getCachedUserIdSync();
+  if (cachedId) return cachedId;
+  if (typeof navigator !== "undefined" && !navigator.onLine) return null;
   try {
     const { data } = await supabase.auth.getSession();
-    return data.session?.user?.id ?? null;
+    const user = data.session?.user ?? null;
+    if (user) {
+      saveCachedAuthUser(user);
+      return user.id;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -116,6 +199,24 @@ function writeJson(key: string, value: unknown): void {
   }
 }
 
+export function hasOfflineHabitsCache(userId: string): boolean {
+  if (typeof window === "undefined" || !userId) return false;
+  try {
+    return window.localStorage.getItem(`${CACHE_PREFIX}${userId}`) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function hasOfflineFocusCache(userId: string): boolean {
+  if (typeof window === "undefined" || !userId) return false;
+  try {
+    return window.localStorage.getItem(`${FOCUS_CACHE_PREFIX}${userId}`) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function readOfflineHabits(userId: string): HabitWithChecks[] {
   return readJson<HabitWithChecks[]>(`${CACHE_PREFIX}${userId}`, []);
 }
@@ -134,11 +235,32 @@ export function saveOfflineFocusSessions(userId: string, sessions: FocusSessionR
 
 export function readOfflineQueue(userId: string): OfflineMutation[] {
   const raw = readJson<OfflineMutation[]>(`${QUEUE_PREFIX}${userId}`, []);
-  return raw.filter((op) => Boolean(op && typeof op.type === "string" && VALID_MUTATION_TYPES.has(op.type)));
+  return raw.filter((op) =>
+    Boolean(op && typeof op.type === "string" && VALID_MUTATION_TYPES.has(op.type)),
+  );
+}
+
+export function hasPendingOfflineOperations(userId: string): boolean {
+  return readOfflineQueue(userId).length > 0;
 }
 
 function saveOfflineQueue(userId: string, queue: OfflineMutation[]): void {
   writeJson(`${QUEUE_PREFIX}${userId}`, queue);
+}
+
+export function hydrateQueryCacheFromOffline(queryClient: QueryClient, userId: string): void {
+  if (typeof window === "undefined" || !userId) return;
+  if (queryClient.getQueryData(["habits"]) === undefined && hasOfflineHabitsCache(userId)) {
+    queryClient.setQueryData(["habits"], readOfflineHabits(userId), { updatedAt: 0 });
+  }
+  if (queryClient.getQueryData(["focus-sessions"]) === undefined && hasOfflineFocusCache(userId)) {
+    queryClient.setQueryData(["focus-sessions"], readOfflineFocusSessions(userId), {
+      updatedAt: 0,
+    });
+  }
+  if (queryClient.getQueryData(["habits-trash"]) === undefined) {
+    queryClient.setQueryData(["habits-trash"], readHabitTrash(userId), { updatedAt: 0 });
+  }
 }
 
 export function notifyOfflineQueued(): void {
@@ -167,6 +289,7 @@ export function createHabitOffline(
     created_at: createdAt,
     habit_checks: [],
   };
+
   const habits = [...readOfflineHabits(userId), habit];
   saveOfflineHabits(userId, habits);
 
@@ -182,6 +305,7 @@ export function createHabitOffline(
   });
   saveOfflineQueue(userId, queue);
   notifyOfflineQueued();
+
   return habit;
 }
 
@@ -229,6 +353,7 @@ export function restoreHabitOffline(userId: string, source: HabitWithChecks): Ha
   }
   saveOfflineQueue(userId, queue);
   notifyOfflineQueued();
+
   return restored;
 }
 
@@ -261,7 +386,6 @@ export function deleteHabitOffline(userId: string, habitId: string): void {
 
   let queue = readOfflineQueue(userId);
   const wasCreatedOffline = queue.some((op) => op.type === "createHabit" && op.localId === habitId);
-
   queue = queue
     .filter((op) => {
       if (op.type === "createHabit") return op.localId !== habitId;
@@ -276,7 +400,6 @@ export function deleteHabitOffline(userId: string, habitId: string): void {
       }
       return op;
     });
-
   if (!wasCreatedOffline) {
     queue.push({ id: uid(), type: "deleteHabit", habitId });
   }
@@ -329,6 +452,7 @@ export function createFocusSessionOffline(
     label: input.label,
     completed_at: completedAt,
   };
+
   const sessions = [session, ...readOfflineFocusSessions(userId)];
   saveOfflineFocusSessions(userId, sessions);
 
@@ -346,6 +470,7 @@ export function createFocusSessionOffline(
   });
   saveOfflineQueue(userId, queue);
   notifyOfflineQueued();
+
   return session;
 }
 
@@ -391,7 +516,9 @@ function replaceHabitIdInQueueAndCache(userId: string, oldId: string, newId: str
 }
 
 function replaceFocusSessionIdInQueueAndCache(userId: string, oldId: string, newId: string): void {
-  const sessions = readOfflineFocusSessions(userId).map((s) => (s.id === oldId ? { ...s, id: newId } : s));
+  const sessions = readOfflineFocusSessions(userId).map((s) =>
+    s.id === oldId ? { ...s, id: newId } : s,
+  );
   saveOfflineFocusSessions(userId, sessions);
 
   const queue = readOfflineQueue(userId).map((op) => {
@@ -514,7 +641,12 @@ export function registerOfflineSyncListener(queryClient: QueryClient): () => voi
     void syncOfflineQueue(queryClient);
   };
 
+  const onVisibilityChange = () => {
+    if (document.visibilityState === "visible") triggerSync();
+  };
+
   window.addEventListener("online", triggerSync);
+  document.addEventListener("visibilitychange", onVisibilityChange);
   triggerSync();
 
   let active = true;
@@ -527,6 +659,7 @@ export function registerOfflineSyncListener(queryClient: QueryClient): () => voi
   return () => {
     active = false;
     window.removeEventListener("online", triggerSync);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
     if (appListenerPromise) {
       void appListenerPromise.then((handle) => handle.remove());
     }

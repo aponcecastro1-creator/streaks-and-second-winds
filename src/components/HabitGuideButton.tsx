@@ -4,7 +4,13 @@ import { Arrow as TooltipArrow } from "@radix-ui/react-tooltip";
 import { useEffect, useState } from "react";
 import { HabitRecommendations } from "@/components/HabitRecommendations";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function HabitGuideButton() {
@@ -38,12 +44,21 @@ export function HabitGuideButton() {
         <Tooltip open={showHint}>
           <TooltipTrigger asChild>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="sm" className="shrink-0 px-2 text-midpoint" aria-label="Guía de hábitos">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="shrink-0 px-2 text-midpoint"
+                aria-label="Guía de hábitos"
+              >
                 <Lightbulb />
               </Button>
             </SheetTrigger>
           </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={8} className="overflow-visible duration-200 motion-reduce:animate-none">
+          <TooltipContent
+            side="bottom"
+            sideOffset={8}
+            className="overflow-visible duration-200 motion-reduce:animate-none"
+          >
             Guía de hábitos
             <TooltipArrow className="fill-primary" width={12} height={6} />
           </TooltipContent>

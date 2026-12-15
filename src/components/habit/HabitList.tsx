@@ -42,10 +42,7 @@ function findScrollContainer(element: HTMLElement | null): HTMLElement | null {
   let current: HTMLElement | null = element?.parentElement ?? null;
   while (current) {
     const style = window.getComputedStyle(current);
-    if (
-      /(auto|scroll)/.test(style.overflowY) &&
-      current.scrollHeight > current.clientHeight + 2
-    ) {
+    if (/(auto|scroll)/.test(style.overflowY) && current.scrollHeight > current.clientHeight + 2) {
       return current;
     }
     current = current.parentElement;
@@ -62,14 +59,7 @@ function setDraggingAttribute(active: boolean) {
   }
 }
 
-export function HabitList({
-  habits,
-  statesById,
-  today,
-  compact,
-  onOpenDetail,
-  onReorder,
-}: Props) {
+export function HabitList({ habits, statesById, today, compact, onOpenDetail, onReorder }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
   const floatingRef = useRef<HTMLDivElement>(null);
   const items = useRef(new Map<string, HTMLDivElement>());
@@ -301,7 +291,13 @@ export function HabitList({
         typeof window !== "undefined" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-      if (!floating || !listNode || !destNode || reduceMotion || typeof floating.animate !== "function") {
+      if (
+        !floating ||
+        !listNode ||
+        !destNode ||
+        reduceMotion ||
+        typeof floating.animate !== "function"
+      ) {
         commit();
         return;
       }
@@ -449,8 +445,7 @@ export function HabitList({
       const pending = pendingHoldRef.current;
       if (!pending || event.pointerId !== pending.pointerId) return;
       if (
-        Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY) >
-        MOVE_CANCEL_PX
+        Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY) > MOVE_CANCEL_PX
       ) {
         clearPendingHold();
       }
@@ -544,9 +539,9 @@ export function HabitList({
   };
 
   const floatingHabit = dragState
-    ? displayHabits.find((h) => h.id === dragState.activeId) ?? null
+    ? (displayHabits.find((h) => h.id === dragState.activeId) ?? null)
     : null;
-  const floatingState = floatingHabit ? statesById.get(floatingHabit.id) ?? null : null;
+  const floatingState = floatingHabit ? (statesById.get(floatingHabit.id) ?? null) : null;
 
   return (
     <>

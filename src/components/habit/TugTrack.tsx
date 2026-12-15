@@ -99,7 +99,12 @@ export function TugTrack({
           ))}
 
           {/* Midpoint */}
-          <div className={cn("absolute left-1/2 top-1/2 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-midpoint", lg ? "h-10" : "h-6")} />
+          <div
+            className={cn(
+              "absolute left-1/2 top-1/2 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-midpoint",
+              lg ? "h-10" : "h-6",
+            )}
+          />
 
           {/* Marker */}
           <div

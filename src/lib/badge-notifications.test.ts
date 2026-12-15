@@ -39,7 +39,13 @@ describe("badge notifications", () => {
 
     const evolved = diffBadgeSnapshots(unlocked.nextSnapshot, sampleBadges("silver", 1));
     expect(evolved.notices).toEqual([
-      { id: "spoon", name: "No hay cuchara", tier: "silver", kind: "progressive", event: "evolved" },
+      {
+        id: "spoon",
+        name: "No hay cuchara",
+        tier: "silver",
+        kind: "progressive",
+        event: "evolved",
+      },
     ]);
   });
 

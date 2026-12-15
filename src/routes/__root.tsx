@@ -18,10 +18,19 @@ import {
   readActiveNeonTheme,
   readNeonTheme,
 } from "@/lib/neon-theme";
-import { registerOfflineSyncListener } from "@/lib/offline-sync";
+import {
+  clearCachedAuthUser,
+  registerOfflineSyncListener,
+  saveCachedAuthUser,
+  syncOfflineQueue,
+} from "@/lib/offline-sync";
 import { registerServiceWorker } from "@/lib/pwa-register";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+
+const GOOGLE_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap";
+const GOOGLE_FONTS_LINK_ID = "balance-google-fonts";
 
 function NotFoundComponent() {
   return (
@@ -112,12 +121,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap",
-      },
       {
         rel: "stylesheet",
         href: appCss,
@@ -157,23 +160,48 @@ function RootComponent() {
   }, []);
 
   useEffect(() => {
+    if (typeof document === "undefined") return;
+    const ensureGoogleFonts = () => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      if (document.getElementById(GOOGLE_FONTS_LINK_ID)) return;
+      const link = document.createElement("link");
+      link.id = GOOGLE_FONTS_LINK_ID;
+      link.rel = "stylesheet";
+      link.href = GOOGLE_FONTS_URL;
+      document.head.appendChild(link);
+    };
+    ensureGoogleFonts();
+    window.addEventListener("online", ensureGoogleFonts);
+    return () => window.removeEventListener("online", ensureGoogleFonts);
+  }, []);
+
+  useEffect(() => {
     void registerServiceWorker();
   }, []);
+
   useEffect(() => {
     return registerNativeOAuthListener();
   }, []);
+
   useEffect(() => {
     return registerOfflineSyncListener(queryClient);
   }, [queryClient]);
+
   useEffect(() => {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
+        clearCachedAuthUser();
         clearActiveNeonTheme();
         applyNeonTheme("lime");
       } else if (session?.user) {
+        saveCachedAuthUser(session.user);
         applyNeonTheme(readNeonTheme(session.user.id, session.user.user_metadata));
+      }
+
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+        void syncOfflineQueue(queryClient);
       }
 
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;

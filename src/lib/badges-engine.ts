@@ -190,7 +190,9 @@ export function computeBadges(
   const todayPositiveChecked = byDay.get(today)?.positiveChecked ?? 0;
 
   // Focus time metrics
-  const validSessions = focusSessions.filter((s) => Number.isFinite(s.durationSeconds) && s.durationSeconds > 0);
+  const validSessions = focusSessions.filter(
+    (s) => Number.isFinite(s.durationSeconds) && s.durationSeconds > 0,
+  );
   const totalFocusSeconds = validSessions.reduce((sum, s) => sum + s.durationSeconds, 0);
   const totalFocusHours = Math.floor(totalFocusSeconds / 3600);
   const totalFocusCount = validSessions.length;
@@ -333,7 +335,8 @@ export function computeBadges(
       id: "glitch",
       name: "Glitch en la Matrix",
       lore: "«Viste al mismo gato dos veces»: alteraste un desenlace que parecía inevitable.",
-      criterion: "Saca un hábito de la Peor versión (negativo) y regrésalo a 0 o más. Se acumula por hábito.",
+      criterion:
+        "Saca un hábito de la Peor versión (negativo) y regrésalo a 0 o más. Se acumula por hábito.",
       tier: "silver",
       count: glitch,
     },
@@ -364,7 +367,8 @@ export function computeBadges(
       id: "bullet",
       name: "Esquivando Balas",
       lore: "«Cuando estés listo, no tendrás que esquivarlas».",
-      criterion: "Lleva un hábito a su Mejor versión sin fallar un solo día. Se acumula por hábito.",
+      criterion:
+        "Lleva un hábito a su Mejor versión sin fallar un solo día. Se acumula por hábito.",
       tier: "onyx",
       count: bullet,
     },

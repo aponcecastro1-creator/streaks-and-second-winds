@@ -91,13 +91,23 @@ export function HabitChart({ state, today, identityLabel, counterpartLabel }: Pr
             stroke="var(--progress)"
             strokeOpacity={0.5}
             strokeDasharray="2 4"
-            label={{ value: chartLabel(identityLabel), position: "insideTopLeft", fill: "var(--progress)", fontSize: 11 }}
+            label={{
+              value: chartLabel(identityLabel),
+              position: "insideTopLeft",
+              fill: "var(--progress)",
+              fontSize: 11,
+            }}
           />
           <ReferenceLine
             y={0}
             stroke="var(--midpoint)"
             strokeOpacity={0.8}
-            label={{ value: "Punto medio", position: "insideTopLeft", fill: "var(--midpoint)", fontSize: 11 }}
+            label={{
+              value: "Punto medio",
+              position: "insideTopLeft",
+              fill: "var(--midpoint)",
+              fontSize: 11,
+            }}
           />
           <ReferenceLine
             y={-goal}

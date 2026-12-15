@@ -267,8 +267,7 @@ export function FocusChart({
     selectedIndex !== null && buckets[selectedIndex] ? buckets[selectedIndex]! : null;
 
   const breakdown = useMemo(
-    () =>
-      summarizeFocusSessions(activeBucket ? activeBucket.sessions : periodSessions, habitsById),
+    () => summarizeFocusSessions(activeBucket ? activeBucket.sessions : periodSessions, habitsById),
     [activeBucket, periodSessions, habitsById],
   );
 
@@ -425,7 +424,9 @@ export function FocusChart({
               {activeBucket
                 ? breakdown.totalSeconds > 0
                   ? `${formatDurationLabel(breakdown.totalSeconds)} acumulados en ${
-                      breakdown.totalSessions === 1 ? "1 sesión" : `${breakdown.totalSessions} sesiones`
+                      breakdown.totalSessions === 1
+                        ? "1 sesión"
+                        : `${breakdown.totalSessions} sesiones`
                     }`
                   : "Sin sesiones registradas en esta selección"
                 : tapHintForRange(range)}

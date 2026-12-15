@@ -22,9 +22,15 @@ export const Route = createFileRoute("/_authenticated/insignias")({
   head: () => ({
     meta: [
       { title: "Insignias — Balance" },
-      { name: "description", content: "Desbloquea insignias de Bronce a Ónice al doblar tu realidad con constancia." },
+      {
+        name: "description",
+        content: "Desbloquea insignias de Bronce a Ónice al doblar tu realidad con constancia.",
+      },
       { property: "og:title", content: "Insignias — Balance" },
-      { property: "og:description", content: "Desbloquea insignias de Bronce a Ónice al doblar tu realidad con constancia." },
+      {
+        property: "og:description",
+        content: "Desbloquea insignias de Bronce a Ónice al doblar tu realidad con constancia.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -117,7 +123,8 @@ export function BadgesView() {
           <span className="truncate">Insignias</span>
         </h1>
         <p className="text-sm text-muted-foreground">
-          {summary.unlocked} de {summary.total} insignias desbloqueadas. Cada marca y cada minuto reescriben tu realidad.
+          {summary.unlocked} de {summary.total} insignias desbloqueadas. Cada marca y cada minuto
+          reescriben tu realidad.
         </p>
       </div>
 
@@ -131,7 +138,9 @@ export function BadgesView() {
             onClick={() => setFilter(f.key)}
             className={cn(
               "shrink-0 rounded-full border px-3 py-1.5 text-sm transition-colors",
-              filter === f.key ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+              filter === f.key
+                ? "border-primary bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {f.label}
@@ -160,7 +169,8 @@ function BadgeCard({ badge, highlighted }: { badge: Badge; highlighted: boolean 
       id={`badge-${badge.id}`}
       className={cn(
         "badge-card rounded-lg border bg-card p-4 transition-[border-color,box-shadow] duration-300",
-        isOnyxUnlocked && "border-emerald-400/55 shadow-[inset_0_0_24px_-12px_rgba(52,211,153,0.42)]",
+        isOnyxUnlocked &&
+          "border-emerald-400/55 shadow-[inset_0_0_24px_-12px_rgba(52,211,153,0.42)]",
         highlighted && "border-yellow-400/80 ring-2 ring-yellow-400/60",
       )}
       aria-label={badge.name}
@@ -193,12 +203,19 @@ function BadgeCard({ badge, highlighted }: { badge: Badge; highlighted: boolean 
             {badge.name}
           </h2>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-            {unlocked ? <Check className="size-3 shrink-0" /> : <LockKeyhole className="size-3 shrink-0" />}
+            {unlocked ? (
+              <Check className="size-3 shrink-0" />
+            ) : (
+              <LockKeyhole className="size-3 shrink-0" />
+            )}
             {badge.kind === "epic" ? "Épica · " : ""}
             {TIER_LABEL[tier]} · {unlocked ? "Desbloqueada" : "Bloqueada"}
           </p>
           <p
-            className={cn("mt-2 min-h-8 text-xs text-muted-foreground", unlocked ? "italic" : "font-mono")}
+            className={cn(
+              "mt-2 min-h-8 text-xs text-muted-foreground",
+              unlocked ? "italic" : "font-mono",
+            )}
             aria-live="polite"
           >
             {lore ?? "// REGISTRO CIFRADO"}
@@ -209,14 +226,23 @@ function BadgeCard({ badge, highlighted }: { badge: Badge; highlighted: boolean 
 
       {badge.kind === "progressive" ? (
         <div className="mt-4 border-t border-border pt-3">
-          <div className="mb-2 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground" aria-live="polite">
+          <div
+            className="mb-2 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground"
+            aria-live="polite"
+          >
             <span>
               {view.value} {badge.unit}
             </span>
-            <span>{unlocked ? `${TIER_LABEL[tier]} conseguido` : `Faltan ${remaining} ${badge.unit}`}</span>
+            <span>
+              {unlocked ? `${TIER_LABEL[tier]} conseguido` : `Faltan ${remaining} ${badge.unit}`}
+            </span>
           </div>
           <Progress value={Math.min(100, (view.value / target) * 100)} />
-          <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label={`Rangos de ${badge.name}`}>
+          <div
+            className="mt-3 grid grid-cols-4 gap-2"
+            role="group"
+            aria-label={`Rangos de ${badge.name}`}
+          >
             {TIERS.map((t, i) => {
               const earned = inspectBadge(badge, t).unlocked;
               return (

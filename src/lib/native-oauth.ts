@@ -47,7 +47,8 @@ export async function handleNativeOAuthUrl(url: string): Promise<boolean> {
   }
 
   const isLovableCallback = parsed.protocol === "lovable:" && parsed.host === "oauth-callback";
-  const isBalanceCallback = parsed.protocol === "com.balance.habitos:" && parsed.host === "auth-callback";
+  const isBalanceCallback =
+    parsed.protocol === "com.balance.habitos:" && parsed.host === "auth-callback";
   if (!isLovableCallback && !isBalanceCallback) return false;
 
   lastHandledUrl = url;

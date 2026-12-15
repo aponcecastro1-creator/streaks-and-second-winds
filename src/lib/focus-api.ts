@@ -3,7 +3,10 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   createFocusSessionOffline,
   deleteFocusSessionOffline,
+  getCachedUserIdSync,
   getCurrentUserId,
+  hasOfflineFocusCache,
+  hasPendingOfflineOperations,
   isOfflineOrNetworkError,
   readOfflineFocusSessions,
   saveOfflineFocusSessions,
@@ -25,14 +28,23 @@ export interface CreateFocusSessionInput {
 export const focusSessionsQueryOptions = () =>
   queryOptions({
     queryKey: ["focus-sessions"],
+    staleTime: 30_000,
+    gcTime: 1000 * 60 * 60 * 24,
+    initialData: () => {
+      const userId = getCachedUserIdSync();
+      return userId && hasOfflineFocusCache(userId) ? readOfflineFocusSessions(userId) : undefined;
+    },
+    initialDataUpdatedAt: 0,
     queryFn: async (): Promise<FocusSessionRow[]> => {
       const userId = await getCurrentUserId();
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         return userId ? readOfflineFocusSessions(userId) : [];
       }
-
       try {
         await syncOfflineQueue();
+        if (userId && hasPendingOfflineOperations(userId)) {
+          return readOfflineFocusSessions(userId);
+        }
         const yearStartIso = new Date(new Date().getFullYear(), 0, 1).toISOString();
         const { data, error } = await supabase
           .from("focus_sessions")
@@ -84,6 +96,7 @@ export function useCreateFocusSession() {
           .select("*")
           .single();
         if (error) throw error;
+
         const row = data as FocusSessionRow;
         qc.setQueryData<FocusSessionRow[]>(["focus-sessions"], (old) => {
           const next = [row, ...(old ?? []).filter((item) => item.id !== row.id)];
@@ -111,10 +124,13 @@ export function useDeleteFocusSession() {
   return useMutation({
     mutationFn: async (id: string) => {
       const userId = await getCurrentUserId();
+
       const runOffline = () => {
         if (!userId) throw new Error("Sin sesión local");
         deleteFocusSessionOffline(userId, id);
-        qc.setQueryData<FocusSessionRow[]>(["focus-sessions"], (old) => old?.filter((s) => s.id !== id));
+        qc.setQueryData<FocusSessionRow[]>(["focus-sessions"], (old) =>
+          old?.filter((s) => s.id !== id),
+        );
       };
 
       if (typeof navigator !== "undefined" && !navigator.onLine) {

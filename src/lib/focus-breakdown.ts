@@ -38,7 +38,8 @@ export function summarizeFocusSessions(
       : cleanLabel
         ? `free:${cleanLabel.toLowerCase()}`
         : "free:__default__";
-    const title = linkedHabit?.name || cleanLabel || (session.habit_id ? "Hábito eliminado" : "Sesión libre");
+    const title =
+      linkedHabit?.name || cleanLabel || (session.habit_id ? "Hábito eliminado" : "Sesión libre");
     const icon = linkedHabit?.icon ?? null;
 
     const existing = grouped.get(key);

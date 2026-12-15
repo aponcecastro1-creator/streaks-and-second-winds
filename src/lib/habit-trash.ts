@@ -48,9 +48,8 @@ export function readHabitTrash(userId: string): DeletedHabitEntry[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is DeletedHabitEntry =>
-        Boolean(item && typeof item === "object" && "trashId" in item && "habit" in item),
+    return parsed.filter((item): item is DeletedHabitEntry =>
+      Boolean(item && typeof item === "object" && "trashId" in item && "habit" in item),
     );
   } catch {
     return [];

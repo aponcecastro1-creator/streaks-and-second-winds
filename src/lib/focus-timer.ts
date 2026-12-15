@@ -36,8 +36,7 @@ export function loadFocusTimerState(): FocusTimerState {
     const parsed = JSON.parse(raw) as Partial<FocusTimerState>;
     return {
       mode: parsed.mode === "stopwatch" ? "stopwatch" : "timer",
-      status:
-        parsed.status === "running" || parsed.status === "paused" ? parsed.status : "idle",
+      status: parsed.status === "running" || parsed.status === "paused" ? parsed.status : "idle",
       targetMs:
         typeof parsed.targetMs === "number" && parsed.targetMs >= 60_000
           ? parsed.targetMs

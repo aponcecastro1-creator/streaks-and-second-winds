@@ -66,9 +66,7 @@ export function HabitsView() {
 
   const [compact, setCompact] = useState(false);
   const [filter, setFilter] = useState<HabitFilter>("all");
-  const [orderIds, setOrderIds] = useState<string[]>(() =>
-    userId ? readHabitOrder(userId) : [],
-  );
+  const [orderIds, setOrderIds] = useState<string[]>(() => (userId ? readHabitOrder(userId) : []));
   const [lastDetailId, setLastDetailId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -104,23 +102,23 @@ export function HabitsView() {
   const statesById = useMemo(
     () =>
       new Map(
-        habits.map((habit) => [
-          habit.id,
-          computeHabitState({
-            startDate: habit.start_date,
-            goalDays: habit.goal_days,
-            checkDates: habit.habit_checks.map((check) => check.check_date),
-            today,
-          }),
-        ] as const),
+        habits.map(
+          (habit) =>
+            [
+              habit.id,
+              computeHabitState({
+                startDate: habit.start_date,
+                goalDays: habit.goal_days,
+                checkDates: habit.habit_checks.map((check) => check.check_date),
+                today,
+              }),
+            ] as const,
+        ),
       ),
     [habits, today],
   );
 
-  const orderedHabits = useMemo(
-    () => applyHabitOrder(habits, orderIds),
-    [habits, orderIds],
-  );
+  const orderedHabits = useMemo(() => applyHabitOrder(habits, orderIds), [habits, orderIds]);
 
   const summary = useMemo(() => {
     const states = Array.from(statesById.values());
@@ -144,9 +142,7 @@ export function HabitsView() {
     (nextVisibleIds: string[]) => {
       const currentFullIds = orderedHabits.map((habit) => habit.id);
       const nextFullIds =
-        filter === "all"
-          ? nextVisibleIds
-          : mergeVisibleHabitOrder(currentFullIds, nextVisibleIds);
+        filter === "all" ? nextVisibleIds : mergeVisibleHabitOrder(currentFullIds, nextVisibleIds);
 
       setOrderIds(nextFullIds);
       if (userId) {
@@ -158,7 +154,7 @@ export function HabitsView() {
 
   const activeDetailId = evolucionId ?? lastDetailId;
   const detailHabit = useMemo(
-    () => (activeDetailId ? habits.find((h) => h.id === activeDetailId) ?? null : null),
+    () => (activeDetailId ? (habits.find((h) => h.id === activeDetailId) ?? null) : null),
     [habits, activeDetailId],
   );
   const detailOpen = Boolean(evolucionId && detailHabit);
@@ -224,7 +220,9 @@ export function HabitsView() {
             <div
               className={cn(
                 "rounded-2xl border p-4",
-                summary.pending > 0 ? "border-midpoint/40 bg-midpoint/5" : "border-progress/40 bg-progress/5",
+                summary.pending > 0
+                  ? "border-midpoint/40 bg-midpoint/5"
+                  : "border-progress/40 bg-progress/5",
               )}
             >
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -233,11 +231,15 @@ export function HabitsView() {
               <p className="mt-1 text-sm">
                 {summary.pending > 0 ? (
                   <>
-                    <span className="font-semibold text-midpoint">{summary.pending} sin marcar.</span> A medianoche
-                    retrocederán un día.
+                    <span className="font-semibold text-midpoint">
+                      {summary.pending} sin marcar.
+                    </span>{" "}
+                    A medianoche retrocederán un día.
                   </>
                 ) : (
-                  <span className="font-semibold text-progress">¡Todo marcado hoy! La balanza está a tu favor.</span>
+                  <span className="font-semibold text-progress">
+                    ¡Todo marcado hoy! La balanza está a tu favor.
+                  </span>
                 )}
               </p>
             </div>
@@ -251,8 +253,8 @@ export function HabitsView() {
             </div>
             <h2 className="mt-5 text-2xl font-bold">Crea tu primera balanza</h2>
             <p className="mx-auto mt-2 max-w-md text-muted-foreground">
-              Por ejemplo: 64 días practicando guitarra para saber tocar un instrumento… o 64 días sin practicar para
-              convertirte en alguien sin talento musical.
+              Por ejemplo: 64 días practicando guitarra para saber tocar un instrumento… o 64 días
+              sin practicar para convertirte en alguien sin talento musical.
             </p>
             <div className="mx-auto mt-8 max-w-lg rounded-2xl border bg-card p-5 text-left">
               <TugTrack
@@ -282,7 +284,8 @@ export function HabitsView() {
                     aria-pressed={filter === item.key}
                     onClick={() => setFilter(item.key)}
                   >
-                    {item.label} <span className="font-mono text-muted-foreground">{item.count}</span>
+                    {item.label}{" "}
+                    <span className="font-mono text-muted-foreground">{item.count}</span>
                   </Button>
                 ))}
               </div>
@@ -317,7 +320,9 @@ export function HabitsView() {
             ) : (
               <div className="py-12 text-center" role="status">
                 <p className="font-semibold">
-                  {filter === "established" ? "Aún no hay hábitos establecidos" : "Todos tus hábitos están establecidos"}
+                  {filter === "established"
+                    ? "Aún no hay hábitos establecidos"
+                    : "Todos tus hábitos están establecidos"}
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
                   {filter === "established"
