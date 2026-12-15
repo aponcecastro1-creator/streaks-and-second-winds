@@ -12,6 +12,12 @@ import {
 import { useEffect, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { registerNativeOAuthListener } from "@/lib/native-oauth";
+import {
+  applyNeonTheme,
+  clearActiveNeonTheme,
+  readActiveNeonTheme,
+  readNeonTheme,
+} from "@/lib/neon-theme";
 import { registerOfflineSyncListener } from "@/lib/offline-sync";
 import { registerServiceWorker } from "@/lib/pwa-register";
 import appCss from "../styles.css?url";
@@ -42,11 +48,9 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
-
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
@@ -149,21 +153,29 @@ function RootComponent() {
   const router = useRouter();
 
   useEffect(() => {
-    void registerServiceWorker();
+    applyNeonTheme(readActiveNeonTheme());
   }, []);
 
+  useEffect(() => {
+    void registerServiceWorker();
+  }, []);
   useEffect(() => {
     return registerNativeOAuthListener();
   }, []);
-
   useEffect(() => {
     return registerOfflineSyncListener(queryClient);
   }, [queryClient]);
-
   useEffect(() => {
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        clearActiveNeonTheme();
+        applyNeonTheme("lime");
+      } else if (session?.user) {
+        applyNeonTheme(readNeonTheme(session.user.id, session.user.user_metadata));
+      }
+
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       router.invalidate();
       if (event !== "SIGNED_OUT") queryClient.invalidateQueries();

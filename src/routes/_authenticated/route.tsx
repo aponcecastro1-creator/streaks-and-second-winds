@@ -7,6 +7,7 @@ import { BadgeNotificationProvider } from "@/components/badges/BadgeNotification
 import { MenuPager } from "@/components/MenuPager";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { supabase } from "@/integrations/supabase/client";
+import { applyNeonTheme, readNeonTheme } from "@/lib/neon-theme";
 import { isOfflineOrNetworkError } from "@/lib/offline-sync";
 import { cn } from "@/lib/utils";
 
@@ -42,8 +43,15 @@ function AuthenticatedLayout() {
     normalized === "/habitos" ||
     normalized === "/tiempo" ||
     normalized === "/insignias";
+
   const mainLayerRef = useRef<HTMLDivElement>(null);
   const detailScrollRef = useRef<HTMLDivElement>(null);
+  const navStateRef = useRef({ normalized, isMainMenu, navigate });
+  navStateRef.current = { normalized, isMainMenu, navigate };
+
+  useEffect(() => {
+    applyNeonTheme(readNeonTheme(user.id, user.user_metadata));
+  }, [user.id, user.user_metadata]);
 
   useEffect(() => {
     if (mainLayerRef.current) {
@@ -57,37 +65,41 @@ function AuthenticatedLayout() {
     }
   }, [isMainMenu, pathname]);
 
-  // Persistent Android hardware back / gesture handler
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
 
     const listenerPromise = App.addListener("backButton", () => {
-      const nestedModal = document.querySelector(
-        '[role="alertdialog"]:not([data-state="closed"]), [role="dialog"]:not([data-habit-detail-root="true"]):not([data-state="closed"])',
+      const openNestedDialog = document.querySelector(
+        '[role="dialog"]:not([data-habit-detail-root="true"]):not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"])',
       );
-      if (nestedModal) {
+      if (openNestedDialog) {
         document.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+          new KeyboardEvent("keydown", {
+            key: "Escape",
+            code: "Escape",
+            bubbles: true,
+            cancelable: true,
+          }),
         );
         return;
       }
 
-      const detailRoot = document.querySelector(
+      const activeEvolution = document.querySelector(
         '[data-habit-detail-root="true"][data-habit-detail-active="true"]',
       );
-      if (detailRoot) {
+      if (activeEvolution) {
         window.dispatchEvent(new CustomEvent("balance:close-habit-detail"));
         return;
       }
 
-      const currentPath = window.location.pathname.replace(/\/$/, "");
-      if (currentPath.startsWith("/habitos/")) {
-        void navigate({ to: "/habitos", replace: true });
+      const current = navStateRef.current;
+      if (!current.isMainMenu) {
+        void current.navigate({ to: "/habitos", replace: true });
         return;
       }
 
-      if (currentPath === "/tiempo" || currentPath === "/insignias") {
-        void navigate({ to: "/habitos" });
+      if (current.normalized === "/tiempo" || current.normalized === "/insignias") {
+        void current.navigate({ to: "/habitos" });
         return;
       }
 
@@ -97,7 +109,7 @@ function AuthenticatedLayout() {
     return () => {
       void listenerPromise.then((handle) => handle.remove());
     };
-  }, [navigate]);
+  }, []);
 
   return (
     <BadgeNotificationProvider userId={user.id}>
@@ -115,6 +127,7 @@ function AuthenticatedLayout() {
             <MenuPager />
             <MobileBottomNav />
           </div>
+
           {!isMainMenu && (
             <div
               ref={detailScrollRef}

@@ -80,6 +80,7 @@ import {
 import { localToday } from "@/lib/habit-engine";
 import { HabitIcon } from "@/lib/habit-icons";
 import { habitsQueryOptions, useToggleCheck } from "@/lib/habits-api";
+import { triggerHaptic } from "@/lib/haptics";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 
@@ -245,6 +246,7 @@ export function TimeView() {
       if (snapshot.startedAt !== null && lastCompletedStartRef.current === snapshot.startedAt) {
         return;
       }
+
       completingRef.current = true;
       if (snapshot.startedAt !== null) {
         lastCompletedStartRef.current = snapshot.startedAt;
@@ -337,7 +339,6 @@ export function TimeView() {
 
     checkTick();
     const interval = window.setInterval(checkTick, 250);
-
     const onVisible = () => {
       if (document.visibilityState === "visible") checkTick();
     };
@@ -394,6 +395,8 @@ export function TimeView() {
   }, [alertSettings]);
 
   const startOrResume = () => {
+    const isNewFocus = timerState.status === "idle";
+    triggerHaptic(isNewFocus ? [20, 45, 32] : 16);
     prepareFocusAlert();
     prepareCompletionSound();
     setPendingHabitSync(null);
@@ -493,15 +496,17 @@ export function TimeView() {
   const confirmHabitSync = async () => {
     if (!pendingHabitSync) return;
     prepareCompletionSound();
+    triggerHaptic(22);
     try {
       await toggleCheck.mutateAsync({
         habitId: pendingHabitSync.habitId,
         date: today,
         checked: false,
       });
+      playCompletionSound();
       setPendingHabitSync(null);
     } catch {
-      // Handled by mutation / offline queue
+      // Offline sync handles retries
     }
   };
 
@@ -511,23 +516,15 @@ export function TimeView() {
     if (!file) return;
     if (file.size > MAX_AUDIO_BYTES) return;
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (typeof reader.result === "string") resolve(reader.result);
-          else reject(new Error("No se pudo leer el archivo"));
-        };
-        reader.onerror = () => reject(reader.error ?? new Error("Error al leer el audio"));
-        reader.readAsDataURL(file);
-      });
-      await saveCustomAudioFile(dataUrl);
-      updateAlertSettings((prev) => ({
-        ...prev,
+      await saveCustomAudioFile(file);
+      const next: FocusAlertSettings = {
+        ...alertSettings,
         sound: "custom",
         customSoundName: file.name,
-      }));
+      };
+      updateAlertSettings(next);
     } catch {
-      // Ignore invalid file errors
+      // Ignore file storage errors
     }
   };
 
@@ -536,9 +533,14 @@ export function TimeView() {
       void stopFocusAlert();
       return;
     }
+    if (alertSettings.sound === "none" && !alertSettings.vibrate) return;
     prepareFocusAlert();
-    setAlarmContextLabel("Prueba de alarma de enfoque.");
-    void startFocusAlert(alertSettings);
+    setAlarmContextLabel("Prueba de alarma de temporizador");
+    void startFocusAlert(alertSettings, {
+      isTest: true,
+      title: "Prueba de alarma — Balance",
+      body: "Así sonará cuando termine tu temporizador. Toca «Detener alarma».",
+    });
   };
 
   const todaySessions = useMemo(
@@ -546,31 +548,27 @@ export function TimeView() {
     [sessions, today],
   );
 
-  const todayTotalSeconds = useMemo(
-    () => todaySessions.reduce((sum, s) => sum + s.duration_seconds, 0),
-    [todaySessions],
-  );
-
   return (
     <main className="mx-auto max-w-5xl px-4 pb-24 pt-5 sm:px-6 sm:pt-7">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
-            <Timer className="h-5 w-5 shrink-0 text-progress sm:h-6 sm:w-6" />
-            <span className="truncate">Tiempo de enfoque</span>
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Hoy llevas{" "}
-            <span className="font-mono font-semibold text-progress">
-              {todayTotalSeconds > 0 ? formatDurationLabel(todayTotalSeconds) : "0 min"}
-            </span>{" "}
-            {todaySessions.length === 1 ? "en 1 sesión." : `en ${todaySessions.length} sesiones.`}
-          </p>
-        </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+          <Timer className="h-5 w-5 shrink-0 text-midpoint sm:h-6 sm:w-6" />
+          <span className="truncate">Tiempo de enfoque</span>
+        </h1>
+        <p className="text-xs text-muted-foreground sm:text-sm">
+          {selectedHabit ? (
+            <span className="inline-flex items-center gap-1.5 text-foreground">
+              <HabitIcon name={selectedHabit.icon} className="h-4 w-4 text-progress" />
+              Vinculado a <strong>{selectedHabit.name}</strong>
+            </span>
+          ) : (
+            "Sesión libre de concentración"
+          )}
+        </p>
       </div>
 
-      {/* Main Timer / Stopwatch Card */}
-      <section className="mt-5 rounded-3xl border bg-card p-5 shadow-card sm:p-7">
+      {/* Timer Card */}
+      <section className="mt-4 rounded-3xl border bg-card p-5 shadow-card sm:p-8">
         {/* Mode Switcher */}
         <div className="mx-auto flex max-w-xs rounded-xl border bg-muted/60 p-1">
           <button
@@ -578,13 +576,14 @@ export function TimeView() {
             disabled={isBusy}
             onClick={() => switchMode("timer")}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-60 sm:text-sm",
+              "flex flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors sm:text-sm",
               timerState.mode === "timer"
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
+              isBusy && "cursor-not-allowed opacity-60",
             )}
           >
-            <Timer className="h-4 w-4" />
+            <Timer className="h-3.5 w-3.5" />
             Temporizador
           </button>
           <button
@@ -592,60 +591,61 @@ export function TimeView() {
             disabled={isBusy}
             onClick={() => switchMode("stopwatch")}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-60 sm:text-sm",
+              "flex flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors sm:text-sm",
               timerState.mode === "stopwatch"
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground",
+              isBusy && "cursor-not-allowed opacity-60",
             )}
           >
-            <Clock className="h-4 w-4" />
+            <Clock className="h-3.5 w-3.5" />
             Cronómetro
           </button>
         </div>
 
-        {/* Presets (only in Timer mode) */}
-        {timerState.mode === "timer" && (
+        {/* Presets (only in idle timer mode) */}
+        {timerState.mode === "timer" && !isBusy && (
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-            {FOCUS_PRESETS_MIN.map((mins) => {
-              const active = timerState.targetMs === mins * 60_000;
+            {FOCUS_PRESETS_MIN.map((min) => {
+              const active = Math.round(timerState.targetMs / 60_000) === min;
               return (
                 <button
-                  key={mins}
+                  key={min}
                   type="button"
-                  disabled={isBusy}
-                  onClick={() => applyMinutes(mins)}
+                  onClick={() => applyMinutes(min)}
                   className={cn(
-                    "touch-manipulation rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold transition-colors disabled:opacity-50 sm:text-sm",
+                    "touch-manipulation rounded-full border px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors",
                     active
-                      ? "border-progress bg-progress/15 text-progress"
-                      : "text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+                      ? "border-progress/50 bg-progress/15 text-progress"
+                      : "border-border bg-background/60 text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {mins} min
+                  {min} min
                 </button>
               );
             })}
             <div className="flex items-center gap-1.5">
               <Input
                 type="number"
-                aria-label="Minutos personalizados"
+                inputMode="numeric"
                 min={1}
                 max={180}
-                disabled={isBusy}
+                aria-label="Minutos personalizados"
                 value={customMinutes}
                 onChange={(e) => {
                   setCustomMinutes(e.target.value);
-                  const val = Number(e.target.value);
-                  if (Number.isFinite(val) && val >= 1 && val <= 180) {
+                  const parsed = Number(e.target.value);
+                  if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 180) {
                     updateTimerState((prev) => ({
                       ...prev,
-                      targetMs: Math.round(val) * 60_000,
+                      targetMs: Math.round(parsed) * 60_000,
                       accumulatedMs: 0,
                       startedAt: null,
                     }));
                   }
                 }}
-                className="h-8 w-16 text-center font-mono text-xs sm:text-sm"
+                onBlur={() => applyMinutes(Number(customMinutes) || 25)}
+                className="h-8 w-16 text-center font-mono text-xs"
               />
               <span className="text-xs text-muted-foreground">min</span>
             </div>
@@ -898,7 +898,7 @@ export function TimeView() {
         )}
       </section>
 
-      {/* Focus Progress Chart: Hoy / Semana / Mes / Año + interactive grouped summary */}
+      {/* Focus Progress Chart: Hoy / Semana / Mes / Año */}
       <FocusChart sessions={sessions} habits={habits} today={today} />
 
       {/* Today's Sessions List */}

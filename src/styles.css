@@ -10,7 +10,7 @@
 
 /*
  * Balance design system — "two selves on a balance".
- * Ink-dark canvas, lime = progress (the identity you build),
+ * Ink-dark canvas, progress = configurable neon accent (the identity you build),
  * ember = regression (the counterpart), amber = midpoint (equilibrium).
  */
 
@@ -106,6 +106,7 @@
 
   --progress: oklch(0.89 0.2 126);
   --progress-foreground: oklch(0.2 0.04 130);
+  --progress-deep: oklch(0.72 0.17 140);
   --regress: oklch(0.68 0.2 32);
   --regress-foreground: oklch(0.98 0.01 60);
   --midpoint: oklch(0.84 0.15 80);
@@ -115,7 +116,7 @@
   --google-foreground: oklch(0.912 0 0);
   --google-border: oklch(0.66 0.006 160);
 
-  --gradient-progress: linear-gradient(90deg, oklch(0.72 0.17 140), var(--progress));
+  --gradient-progress: linear-gradient(90deg, var(--progress-deep), var(--progress));
   --gradient-regress: linear-gradient(270deg, oklch(0.55 0.17 25), var(--regress));
   --gradient-balance: linear-gradient(
     90deg,
@@ -170,6 +171,33 @@
   --medal-red: oklch(0.62 0.22 27);
   --medal-cyan: oklch(0.8 0.14 200);
   --shadow-medallion: 0 5px 3px color-mix(in oklab, var(--medal-dark) 70%, transparent);
+}
+
+:root[data-neon-theme="cyan"] {
+  --primary: oklch(0.85 0.16 202);
+  --primary-foreground: oklch(0.18 0.04 215);
+  --ring: oklch(0.85 0.16 202);
+  --progress: oklch(0.85 0.16 202);
+  --progress-foreground: oklch(0.18 0.04 215);
+  --progress-deep: oklch(0.66 0.16 228);
+}
+
+:root[data-neon-theme="purple"] {
+  --primary: oklch(0.74 0.22 302);
+  --primary-foreground: oklch(0.16 0.04 302);
+  --ring: oklch(0.74 0.22 302);
+  --progress: oklch(0.74 0.22 302);
+  --progress-foreground: oklch(0.16 0.04 302);
+  --progress-deep: oklch(0.58 0.21 290);
+}
+
+:root[data-neon-theme="yellow"] {
+  --primary: oklch(0.9 0.19 98);
+  --primary-foreground: oklch(0.2 0.04 95);
+  --ring: oklch(0.9 0.19 98);
+  --progress: oklch(0.9 0.19 98);
+  --progress-foreground: oklch(0.2 0.04 95);
+  --progress-deep: oklch(0.76 0.17 86);
 }
 
 .medal-bronze { --medal-metal: var(--medal-bronze); --medal-shine: var(--medal-bronze-shine); --medal-shade: var(--medal-bronze-shade); }

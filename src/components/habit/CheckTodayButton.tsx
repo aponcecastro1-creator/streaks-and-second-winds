@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { playCompletionSound, prepareCompletionSound } from "@/lib/completion-sound";
 import { crossedMilestone, type HabitState } from "@/lib/habit-engine";
 import { useToggleCheck, type HabitWithChecks } from "@/lib/habits-api";
+import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -21,7 +22,10 @@ export function CheckTodayButton({ habit, state, today, size = "default", classN
   const onClick = async () => {
     const before = state.value;
     const after = checked ? before : Math.min(state.goal, before + 1);
-    if (!checked) prepareCompletionSound();
+    if (!checked) {
+      prepareCompletionSound();
+      triggerHaptic(22);
+    }
 
     try {
       await toggle.mutateAsync({ habitId: habit.id, date: today, checked });
@@ -35,6 +39,7 @@ export function CheckTodayButton({ habit, state, today, size = "default", classN
       playCompletionSound();
       const milestone = crossedMilestone(before, after, state.goal);
       if (milestone === "identity") {
+        triggerHaptic([18, 50, 32]);
         toast.success(`¡Hábito establecido! Ya eres "${habit.identity_label}" 🏆`);
       } else if (before === state.goal) {
         toast.success("¡Mantienes tu Mejor versión!", {
