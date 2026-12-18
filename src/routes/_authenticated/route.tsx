@@ -1,18 +1,18 @@
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
-import {
-  createFileRoute,
-  Outlet,
-  redirect,
-  useLocation,
-  useNavigate,
-} from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BadgeNotificationProvider } from "@/components/badges/BadgeNotificationProvider";
 import { MenuPager } from "@/components/MenuPager";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  HABIT_REMINDERS_CHANGED_EVENT,
+  syncAllHabitNotifications,
+} from "@/lib/habit-reminders";
+import { habitsQueryOptions } from "@/lib/habits-api";
 import { applyNeonTheme, readNeonTheme } from "@/lib/neon-theme";
 import {
   clearCachedAuthUser,
@@ -21,6 +21,7 @@ import {
   readCachedAuthUser,
   saveCachedAuthUser,
 } from "@/lib/offline-sync";
+import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 
 let backgroundVerificationInFlight = false;
@@ -98,6 +99,40 @@ export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
 });
 
+function HabitNotificationsSync({ userId }: { userId: string }) {
+  const { data: habits } = useQuery(habitsQueryOptions());
+  const { today } = useToday();
+
+  useEffect(() => {
+    if (!habits) return;
+    const sync = () => {
+      void syncAllHabitNotifications({ userId, habits, today });
+    };
+    sync();
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") sync();
+    };
+    window.addEventListener(HABIT_REMINDERS_CHANGED_EVENT, sync);
+    document.addEventListener("visibilitychange", onVisible);
+    const appListenerPromise = Capacitor.isNativePlatform()
+      ? App.addListener("appStateChange", ({ isActive }) => {
+          if (isActive) sync();
+        })
+      : null;
+
+    return () => {
+      window.removeEventListener(HABIT_REMINDERS_CHANGED_EVENT, sync);
+      document.removeEventListener("visibilitychange", onVisible);
+      if (appListenerPromise) {
+        void appListenerPromise.then((handle) => handle.remove());
+      }
+    };
+  }, [habits, today, userId]);
+
+  return null;
+}
+
 function AuthenticatedLayout() {
   const { user } = Route.useRouteContext();
   const { pathname } = useLocation();
@@ -170,6 +205,7 @@ function AuthenticatedLayout() {
 
   return (
     <BadgeNotificationProvider userId={user.id}>
+      <HabitNotificationsSync userId={user.id} />
       <div className="flex h-dvh flex-col overflow-hidden bg-glow">
         <AppHeader />
         <div className="relative min-h-0 flex-1 overflow-hidden">

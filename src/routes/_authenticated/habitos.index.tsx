@@ -1,6 +1,7 @@
+import { Capacitor } from "@capacitor/core";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
-import { Clock, LayoutGrid, List, Plus, Scale, Trash2 } from "lucide-react";
+import { Bell, Clock, LayoutGrid, List, Plus, Scale, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HabitDetailDialog } from "@/components/habit/HabitDetailModal";
 import { HabitFormDialog } from "@/components/habit/HabitFormDialog";
@@ -17,6 +18,10 @@ import {
   saveHabitOrder,
   type HabitFilter,
 } from "@/lib/habit-list";
+import {
+  isNotificationPermissionGranted,
+  requestFriendlyNotificationPermission,
+} from "@/lib/habit-reminders";
 import { habitsQueryOptions, habitTrashQueryOptions } from "@/lib/habits-api";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
@@ -68,6 +73,8 @@ export function HabitsView() {
   const [filter, setFilter] = useState<HabitFilter>("all");
   const [orderIds, setOrderIds] = useState<string[]>(() => (userId ? readHabitOrder(userId) : []));
   const [lastDetailId, setLastDetailId] = useState<string | null>(null);
+  const [notifAllowed, setNotifAllowed] = useState(true);
+  const [notifPromptDismissed, setNotifPromptDismissed] = useState(false);
 
   useEffect(() => {
     try {
@@ -75,6 +82,19 @@ export function HabitsView() {
     } catch {
       // The view toggle still works when storage is unavailable.
     }
+  }, []);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const refresh = () => {
+      void isNotificationPermissionGranted().then(setNotifAllowed);
+    };
+    refresh();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
 
   useEffect(() => {
@@ -143,7 +163,6 @@ export function HabitsView() {
       const currentFullIds = orderedHabits.map((habit) => habit.id);
       const nextFullIds =
         filter === "all" ? nextVisibleIds : mergeVisibleHabitOrder(currentFullIds, nextVisibleIds);
-
       setOrderIds(nextFullIds);
       if (userId) {
         saveHabitOrder(userId, nextFullIds);
@@ -214,6 +233,40 @@ export function HabitsView() {
             }
           />
         </div>
+
+        {Capacitor.isNativePlatform() && !notifAllowed && !notifPromptDismissed && habits.length > 0 && (
+          <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-midpoint/40 bg-card/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <Bell className="mt-0.5 h-4 w-4 shrink-0 text-midpoint" />
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Activa las notificaciones para recibir tus recordatorios diarios y el aviso nocturno
+                de las 10 PM si te falta algún hábito.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  void requestFriendlyNotificationPermission().then(setNotifAllowed)
+                }
+                className="h-8 text-xs"
+              >
+                Activar
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setNotifPromptDismissed(true)}
+                className="h-8 text-xs text-muted-foreground"
+              >
+                Luego
+              </Button>
+            </div>
+          </div>
+        )}
 
         {habits.length > 0 && (
           <div className="mt-4">
@@ -289,6 +342,7 @@ export function HabitsView() {
                   </Button>
                 ))}
               </div>
+
               <Button
                 type="button"
                 variant={compact ? "secondary" : "outline"}

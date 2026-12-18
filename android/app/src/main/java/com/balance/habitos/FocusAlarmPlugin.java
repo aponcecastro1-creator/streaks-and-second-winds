@@ -3,9 +3,9 @@ package com.balance.habitos;
 import android.Manifest;
 import android.app.AlarmManager;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -15,20 +15,29 @@ import android.util.Base64;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.Set;
+import org.json.JSONArray;
 
-@CapacitorPlugin(name = "FocusAlarm")
+@CapacitorPlugin(
+    name = "FocusAlarm",
+    permissions = {
+        @Permission(strings = { Manifest.permission.POST_NOTIFICATIONS }, alias = "notifications")
+    }
+)
 public class FocusAlarmPlugin extends Plugin {
-
-    private static final int ALARM_REQUEST_CODE = 4105;
-    private static final int NOTIF_PERM_REQUEST_CODE = 4102;
-    private static boolean askedNotificationThisSession = false;
+    private static final String PERM_PREFS = "balance_notif_perm_prefs";
+    private static final String KEY_ASKED_BEFORE = "asked_post_notifications";
 
     private final FocusAlarmPlayer.StateListener playerListener =
         (ringing, activeTriggerAtMs, stoppedTriggerAtMs) -> {
@@ -39,11 +48,20 @@ public class FocusAlarmPlugin extends Plugin {
             notifyListeners("alarmStateChanged", payload);
         };
 
+    private final FocusSessionStore.SessionChangeListener sessionChangeListener =
+        (snapshot, pendingFinished) -> {
+            JSObject payload = new JSObject();
+            payload.put("session", snapshot.toJson());
+            payload.put("pendingFinished", pendingFinished);
+            notifyListeners("focusSessionChanged", payload);
+        };
+
     @Override
     public void load() {
         FocusAlarmPlayer.createNotificationChannel(getContext());
         FocusAlarmPlayer.setUiActivity(getActivity());
         FocusAlarmPlayer.setListener(playerListener);
+        FocusSessionStore.setListener(sessionChangeListener);
     }
 
     @Override
@@ -62,11 +80,12 @@ public class FocusAlarmPlugin extends Plugin {
     protected void handleOnDestroy() {
         FocusAlarmPlayer.clearUiActivity(getActivity());
         FocusAlarmPlayer.clearListener(playerListener);
+        FocusSessionStore.clearListener(sessionChangeListener);
         super.handleOnDestroy();
     }
 
-    private long readTriggerAtMs(PluginCall call) {
-        Object raw = call.getData().opt("triggerAtMs");
+    private long readLongField(PluginCall call, String key) {
+        Object raw = call.getData().opt(key);
         if (raw instanceof Number) {
             return ((Number) raw).longValue();
         }
@@ -78,61 +97,6 @@ public class FocusAlarmPlugin extends Plugin {
             }
         }
         return 0L;
-    }
-
-    private PendingIntent buildTriggerServicePendingIntent(
-        Context context,
-        String sound,
-        boolean vibrate,
-        String title,
-        String body,
-        long triggerAtMs,
-        int flags
-    ) {
-        Intent serviceIntent = new Intent(context, FocusAlarmService.class);
-        serviceIntent.setAction(FocusAlarmService.ACTION_START_ALARM);
-        serviceIntent.putExtra("sound", sound);
-        serviceIntent.putExtra("vibrate", vibrate);
-        serviceIntent.putExtra("title", title);
-        serviceIntent.putExtra("body", body);
-        serviceIntent.putExtra("triggerAtMs", triggerAtMs);
-        return PendingIntent.getForegroundService(context, ALARM_REQUEST_CODE, serviceIntent, flags);
-    }
-
-    private void cancelPendingAlarmInternal(Context context, boolean stopCountdownService) {
-        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (am != null) {
-            PendingIntent existing = buildTriggerServicePendingIntent(
-                context,
-                "native",
-                true,
-                "",
-                "",
-                0L,
-                PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
-            );
-            if (existing != null) {
-                am.cancel(existing);
-                existing.cancel();
-            }
-        }
-        FocusAlarmPlayer.setPendingTriggerAtMs(context, 0L);
-        if (stopCountdownService && !FocusAlarmPlayer.isPlaying(context)) {
-            FocusAlarmPlayer.cancelCountdownNotification(context);
-            try {
-                context.stopService(new Intent(context, FocusAlarmService.class));
-            } catch (Exception ignored) {
-                // Ignore if service was not running
-            }
-        }
-    }
-
-    private boolean canScheduleExact(AlarmManager am) {
-        if (am == null) return false;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            return am.canScheduleExactAlarms();
-        }
-        return true;
     }
 
     private boolean isBatteryUnrestricted(Context context) {
@@ -148,100 +112,151 @@ public class FocusAlarmPlugin extends Plugin {
         return true;
     }
 
-    private void maybeAskNotificationPermission() {
+    private void maybeAskNotificationPermissionSilently() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
-        if (askedNotificationThisSession) return;
         if (getActivity() == null) return;
         int granted = ContextCompat.checkSelfPermission(
             getContext(),
             Manifest.permission.POST_NOTIFICATIONS
         );
-        if (granted != PackageManager.PERMISSION_GRANTED) {
-            askedNotificationThisSession = true;
-            ActivityCompat.requestPermissions(
-                getActivity(),
-                new String[] { Manifest.permission.POST_NOTIFICATIONS },
-                NOTIF_PERM_REQUEST_CODE
-            );
-        }
+        if (granted == PackageManager.PERMISSION_GRANTED) return;
+        SharedPreferences prefs = getContext().getSharedPreferences(PERM_PREFS, Context.MODE_PRIVATE);
+        if (prefs.getBoolean(KEY_ASKED_BEFORE, false)) return;
+        prefs.edit().putBoolean(KEY_ASKED_BEFORE, true).apply();
+        ActivityCompat.requestPermissions(
+            getActivity(),
+            new String[] { Manifest.permission.POST_NOTIFICATIONS },
+            4102
+        );
     }
 
     @PluginMethod
     public void scheduleAlarm(PluginCall call) {
         Context context = getContext();
-        long triggerAtMs = readTriggerAtMs(call);
+        long triggerAtMs = readLongField(call, "triggerAtMs");
         String sound = call.getString("sound", "native");
-        boolean vibrate = call.getBoolean("vibrate", true);
+        boolean vibrate = Boolean.TRUE.equals(call.getBoolean("vibrate", true));
         String title = call.getString("title", "¡Tiempo completado!");
         String body = call.getString("body", "Tu sesión de enfoque terminó. Toca para detener.");
 
-        cancelPendingAlarmInternal(context, false);
-
         if (("none".equals(sound) && !vibrate) || triggerAtMs <= System.currentTimeMillis()) {
-            cancelPendingAlarmInternal(context, true);
+            FocusAlarmScheduler.cancelTimerAlarm(context, false);
             JSObject res = new JSObject();
             res.put("scheduled", false);
             call.resolve(res);
             return;
         }
 
-        maybeAskNotificationPermission();
-
-        Intent countdownIntent = new Intent(context, FocusAlarmService.class);
-        countdownIntent.setAction(FocusAlarmService.ACTION_START_COUNTDOWN);
-        countdownIntent.putExtra("triggerAtMs", triggerAtMs);
-        countdownIntent.putExtra("title", "Temporizador activo");
-        try {
-            ContextCompat.startForegroundService(context, countdownIntent);
-        } catch (Throwable ignored) {
-            // AlarmManager still remains scheduled
-        }
-
-        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (am == null) {
-            JSObject res = new JSObject();
-            res.put("scheduled", false);
-            call.resolve(res);
-            return;
-        }
-
-        FocusAlarmPlayer.setPendingTriggerAtMs(context, triggerAtMs);
-        PendingIntent triggerPi = buildTriggerServicePendingIntent(
+        maybeAskNotificationPermissionSilently();
+        boolean scheduled = FocusAlarmScheduler.scheduleTimerAlarm(
             context,
+            triggerAtMs,
             sound,
             vibrate,
             title,
-            body,
-            triggerAtMs,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            body
         );
-
-        boolean exact = canScheduleExact(am);
-        if (exact) {
-            Intent showIntent = new Intent(context, MainActivity.class);
-            PendingIntent showPi = PendingIntent.getActivity(
-                context,
-                4106,
-                showIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            );
-            am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAtMs, showPi), triggerPi);
-        } else {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, triggerPi);
-        }
-
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         JSObject res = new JSObject();
-        res.put("scheduled", true);
-        res.put("exact", exact);
+        res.put("scheduled", scheduled);
+        res.put("exact", FocusAlarmScheduler.canScheduleExact(am));
         res.put("triggerAtMs", triggerAtMs);
         call.resolve(res);
     }
 
     @PluginMethod
     public void cancelScheduledAlarm(PluginCall call) {
-        cancelPendingAlarmInternal(getContext(), true);
+        FocusAlarmScheduler.cancelTimerAlarm(getContext(), false);
         JSObject res = new JSObject();
         res.put("canceled", true);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void syncLiveFocusSession(PluginCall call) {
+        Context context = getContext();
+        String mode = call.getString("mode", "timer");
+        String status = call.getString("status", "idle");
+        long targetMs = readLongField(call, "targetMs");
+        long accumulatedMs = readLongField(call, "accumulatedMs");
+        long startedAt = readLongField(call, "startedAt");
+        String habitId = call.getString("habitId", "");
+        String displayTitle = call.getString("displayTitle", "Sesión libre");
+        String label = call.getString("label", "");
+        boolean autoCheckHabit = Boolean.TRUE.equals(call.getBoolean("autoCheckHabit", true));
+        long triggerAtMs = readLongField(call, "triggerAtMs");
+        String sound = call.getString("sound", "native");
+        boolean vibrate = Boolean.TRUE.equals(call.getBoolean("vibrate", true));
+        String alarmTitle = call.getString("alarmTitle", "¡Tiempo completado!");
+        String alarmBody = call.getString("alarmBody", "Tu sesión de enfoque terminó. Toca para detener.");
+
+        FocusSessionStore.Snapshot snapshot = new FocusSessionStore.Snapshot(
+            mode,
+            status,
+            targetMs,
+            accumulatedMs,
+            startedAt,
+            habitId,
+            displayTitle,
+            label,
+            autoCheckHabit,
+            triggerAtMs,
+            sound,
+            vibrate,
+            alarmTitle,
+            alarmBody,
+            System.currentTimeMillis()
+        );
+        FocusSessionStore.saveFromJs(context, snapshot);
+
+        if (snapshot.isIdle()) {
+            FocusAlarmScheduler.stopLiveService(context);
+        } else {
+            maybeAskNotificationPermissionSilently();
+            FocusAlarmScheduler.startOrUpdateLiveService(context);
+        }
+
+        JSObject res = new JSObject();
+        res.put("synced", true);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void getLiveFocusSyncState(PluginCall call) {
+        Context context = getContext();
+        FocusSessionStore.Snapshot snap = FocusSessionStore.load(context);
+        JSONArray pending = FocusSessionStore.readPendingFinished(context);
+        JSObject res = new JSObject();
+        res.put("session", snap.toJson());
+        res.put("pendingFinished", pending);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void ackPendingFinishedSessions(PluginCall call) {
+        JSArray idsArr = call.getArray("ids");
+        Set<String> ids = FocusSessionStore.parseIdSet(idsArr);
+        FocusSessionStore.ackPendingFinished(getContext(), ids);
+        JSObject res = new JSObject();
+        res.put("acked", true);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void syncHabitNotifications(PluginCall call) {
+        String today = call.getString("today", HabitReminderStore.todayIso());
+        int pendingCount = call.getInt("pendingCount", 0);
+        int totalHabitsCount = call.getInt("totalHabitsCount", 0);
+        JSArray reminders = call.getArray("reminders");
+        HabitReminderStore.syncFromJs(
+            getContext(),
+            today,
+            Math.max(0, pendingCount),
+            Math.max(0, totalHabitsCount),
+            reminders
+        );
+        JSObject res = new JSObject();
+        res.put("synced", true);
         call.resolve(res);
     }
 
@@ -249,9 +264,9 @@ public class FocusAlarmPlugin extends Plugin {
     public void startAlarm(PluginCall call) {
         Context context = getContext();
         FocusAlarmPlayer.setUiActivity(getActivity());
-        long triggerAtMs = readTriggerAtMs(call);
+        long triggerAtMs = readLongField(call, "triggerAtMs");
         String sound = call.getString("sound", "native");
-        boolean vibrate = call.getBoolean("vibrate", true);
+        boolean vibrate = Boolean.TRUE.equals(call.getBoolean("vibrate", true));
         String title = call.getString("title", "¡Tiempo completado!");
         String body = call.getString("body", "Toca «Detener alarma» para silenciar.");
         boolean isTest = Boolean.TRUE.equals(call.getBoolean("isTest", false));
@@ -262,7 +277,6 @@ public class FocusAlarmPlugin extends Plugin {
             call.resolve(res);
             return;
         }
-
         if (!isTest && triggerAtMs > 0L && FocusAlarmPlayer.wasTriggerStopped(context, triggerAtMs)) {
             JSObject res = new JSObject();
             res.put("ringing", false);
@@ -270,7 +284,6 @@ public class FocusAlarmPlugin extends Plugin {
             call.resolve(res);
             return;
         }
-
         if (
             !isTest &&
             triggerAtMs > 0L &&
@@ -284,8 +297,8 @@ public class FocusAlarmPlugin extends Plugin {
             return;
         }
 
-        maybeAskNotificationPermission();
-        cancelPendingAlarmInternal(context, false);
+        maybeAskNotificationPermissionSilently();
+        FocusAlarmScheduler.cancelTimerAlarm(context, false);
 
         Intent serviceIntent = new Intent(context, FocusAlarmService.class);
         serviceIntent.setAction(FocusAlarmService.ACTION_START_ALARM);
@@ -326,7 +339,7 @@ public class FocusAlarmPlugin extends Plugin {
         res.put("ringing", FocusAlarmPlayer.isPlaying(context));
         res.put("activeTriggerAtMs", FocusAlarmPlayer.getActiveTriggerAtMs(context));
         res.put("stoppedTriggerAtMs", FocusAlarmPlayer.getStoppedTriggerAtMs(context));
-        res.put("exactAlarmAllowed", canScheduleExact(am));
+        res.put("exactAlarmAllowed", FocusAlarmScheduler.canScheduleExact(am));
         res.put("batteryUnrestricted", isBatteryUnrestricted(context));
         res.put("fullScreenAllowed", canUseFullScreen(context));
         res.put("hasNativeCustomAudio", FocusAlarmPlayer.hasCustomAudioFile(context));
@@ -369,22 +382,37 @@ public class FocusAlarmPlugin extends Plugin {
             return;
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && getActivity() != null && !askedNotificationThisSession) {
-            askedNotificationThisSession = true;
-            ActivityCompat.requestPermissions(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && getActivity() != null) {
+            SharedPreferences prefs = context.getSharedPreferences(PERM_PREFS, Context.MODE_PRIVATE);
+            boolean askedBefore = prefs.getBoolean(KEY_ASKED_BEFORE, false);
+            boolean showRationale = ActivityCompat.shouldShowRequestPermissionRationale(
                 getActivity(),
-                new String[] { Manifest.permission.POST_NOTIFICATIONS },
-                NOTIF_PERM_REQUEST_CODE
+                Manifest.permission.POST_NOTIFICATIONS
             );
-        } else {
-            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-            intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(intent);
+            if (
+                getPermissionState("notifications") != PermissionState.GRANTED
+                    && (!askedBefore || showRationale)
+            ) {
+                prefs.edit().putBoolean(KEY_ASKED_BEFORE, true).apply();
+                requestPermissionForAlias("notifications", call, "notificationsPermsCallback");
+                return;
+            }
         }
 
+        Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+        intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(intent);
         JSObject res = new JSObject();
         res.put("granted", NotificationManagerCompat.from(context).areNotificationsEnabled());
+        call.resolve(res);
+    }
+
+    @PermissionCallback
+    private void notificationsPermsCallback(PluginCall call) {
+        boolean granted = NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
+        JSObject res = new JSObject();
+        res.put("granted", granted);
         call.resolve(res);
     }
 

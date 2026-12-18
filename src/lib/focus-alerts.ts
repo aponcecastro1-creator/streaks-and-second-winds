@@ -19,6 +19,38 @@ export interface FocusAlarmStatus {
   notificationsAllowed: boolean;
 }
 
+export interface NativeLiveFocusSessionSnapshot {
+  mode: "timer" | "stopwatch";
+  status: "idle" | "running" | "paused";
+  targetMs: number;
+  accumulatedMs: number;
+  startedAt: number | null;
+  habitId: string | null;
+  displayTitle: string;
+  label: string;
+  autoCheckHabit: boolean;
+  triggerAtMs: number;
+  updatedAt: number;
+}
+
+export interface NativePendingFinishedSession {
+  id: string;
+  mode: "timer" | "stopwatch";
+  durationSeconds: number;
+  habitId: string | null;
+  label: string;
+  autoCheckHabit: boolean;
+  completedAt: number;
+}
+
+export interface NativeHabitReminderEntry {
+  habitId: string;
+  name: string;
+  identityLabel: string;
+  hour: number;
+  minute: number;
+}
+
 interface FocusAlarmNativePlugin {
   scheduleAlarm(options: {
     triggerAtMs: number;
@@ -28,6 +60,33 @@ interface FocusAlarmNativePlugin {
     body: string;
   }): Promise<{ scheduled: boolean; exact?: boolean; triggerAtMs?: number }>;
   cancelScheduledAlarm(): Promise<{ canceled: boolean }>;
+  syncLiveFocusSession(options: {
+    mode: "timer" | "stopwatch";
+    status: "idle" | "running" | "paused";
+    targetMs: number;
+    accumulatedMs: number;
+    startedAt: number;
+    habitId: string;
+    displayTitle: string;
+    label: string;
+    autoCheckHabit: boolean;
+    triggerAtMs: number;
+    sound: FocusSoundPreset;
+    vibrate: boolean;
+    alarmTitle: string;
+    alarmBody: string;
+  }): Promise<{ synced: boolean }>;
+  getLiveFocusSyncState(): Promise<{
+    session: NativeLiveFocusSessionSnapshot;
+    pendingFinished: NativePendingFinishedSession[];
+  }>;
+  ackPendingFinishedSessions(options: { ids: string[] }): Promise<{ acked: boolean }>;
+  syncHabitNotifications(options: {
+    today: string;
+    pendingCount: number;
+    totalHabitsCount: number;
+    reminders: NativeHabitReminderEntry[];
+  }): Promise<{ synced: boolean }>;
   startAlarm(options: {
     triggerAtMs: number;
     sound: FocusSoundPreset;
@@ -51,6 +110,13 @@ interface FocusAlarmNativePlugin {
       stoppedTriggerAtMs: number;
     }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    eventName: "focusSessionChanged",
+    listenerFunc: (data: {
+      session: NativeLiveFocusSessionSnapshot;
+      pendingFinished: NativePendingFinishedSession[];
+    }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
 }
 
 const FocusAlarm = registerPlugin<FocusAlarmNativePlugin>("FocusAlarm");
@@ -69,8 +135,15 @@ let webVibrateIntervalId: number | null = null;
 let safetyTimeoutId: number | null = null;
 let currentRinging = false;
 let nativeListenerAttached = false;
+let nativeFocusListenerAttached = false;
 
 const ringingListeners = new Set<(ringing: boolean) => void>();
+const focusSessionListeners = new Set<
+  (data: {
+    session: NativeLiveFocusSessionSnapshot;
+    pendingFinished: NativePendingFinishedSession[];
+  }) => void
+>();
 
 interface StoredAudioRecord {
   buffer: ArrayBuffer;
@@ -97,12 +170,35 @@ function ensureNativeAlarmListener(): void {
   });
 }
 
+function ensureNativeFocusListener(): void {
+  if (nativeFocusListenerAttached || !Capacitor.isNativePlatform()) return;
+  nativeFocusListenerAttached = true;
+  void FocusAlarm.addListener("focusSessionChanged", (data) => {
+    focusSessionListeners.forEach((listener) => listener(data));
+  }).catch(() => {
+    nativeFocusListenerAttached = false;
+  });
+}
+
 export function subscribeFocusAlarmRinging(listener: (ringing: boolean) => void): () => void {
   ensureNativeAlarmListener();
   ringingListeners.add(listener);
   listener(currentRinging);
   return () => {
     ringingListeners.delete(listener);
+  };
+}
+
+export function subscribeNativeFocusSessionChanged(
+  listener: (data: {
+    session: NativeLiveFocusSessionSnapshot;
+    pendingFinished: NativePendingFinishedSession[];
+  }) => void,
+): () => void {
+  ensureNativeFocusListener();
+  focusSessionListeners.add(listener);
+  return () => {
+    focusSessionListeners.delete(listener);
   };
 }
 
@@ -159,6 +255,7 @@ function getAudioContext(): AudioContext | null {
 
 export function prepareFocusAlert(): void {
   ensureNativeAlarmListener();
+  ensureNativeFocusListener();
   const ctx = getAudioContext();
   if (ctx && ctx.state === "suspended") {
     void ctx.resume().catch(() => {});
@@ -352,8 +449,83 @@ export async function cancelNativeTimerAlarm(): Promise<void> {
   }
 }
 
+export async function syncNativeLiveFocusSession(payload: {
+  mode: "timer" | "stopwatch";
+  status: "idle" | "running" | "paused";
+  targetMs: number;
+  accumulatedMs: number;
+  startedAt: number | null;
+  habitId: string | null;
+  displayTitle: string;
+  label: string;
+  autoCheckHabit: boolean;
+  triggerAtMs: number;
+  settings: FocusAlertSettings;
+  alarmTitle: string;
+  alarmBody: string;
+}): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await FocusAlarm.syncLiveFocusSession({
+      mode: payload.mode,
+      status: payload.status,
+      targetMs: payload.targetMs,
+      accumulatedMs: payload.accumulatedMs,
+      startedAt: payload.startedAt ?? 0,
+      habitId: payload.habitId ?? "",
+      displayTitle: payload.displayTitle,
+      label: payload.label,
+      autoCheckHabit: payload.autoCheckHabit,
+      triggerAtMs: payload.triggerAtMs,
+      sound: payload.settings.sound,
+      vibrate: payload.settings.vibrate,
+      alarmTitle: payload.alarmTitle,
+      alarmBody: payload.alarmBody,
+    });
+  } catch {
+    // Ignore native sync errors
+  }
+}
+
+export async function getNativeLiveFocusSyncState(): Promise<{
+  session: NativeLiveFocusSessionSnapshot;
+  pendingFinished: NativePendingFinishedSession[];
+} | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  ensureNativeFocusListener();
+  try {
+    return await FocusAlarm.getLiveFocusSyncState();
+  } catch {
+    return null;
+  }
+}
+
+export async function ackNativePendingFinishedSessions(ids: string[]): Promise<void> {
+  if (!Capacitor.isNativePlatform() || ids.length === 0) return;
+  try {
+    await FocusAlarm.ackPendingFinishedSessions({ ids });
+  } catch {
+    // Ignore ack errors
+  }
+}
+
+export async function syncNativeHabitNotifications(payload: {
+  today: string;
+  pendingCount: number;
+  totalHabitsCount: number;
+  reminders: NativeHabitReminderEntry[];
+}): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await FocusAlarm.syncHabitNotifications(payload);
+  } catch {
+    // Ignore native reminder sync errors
+  }
+}
+
 export async function syncNativeFocusAlarmState(): Promise<FocusAlarmStatus | null> {
   ensureNativeAlarmListener();
+  ensureNativeFocusListener();
   if (!Capacitor.isNativePlatform()) return null;
   try {
     const status = await FocusAlarm.getAlarmState();
@@ -364,12 +536,13 @@ export async function syncNativeFocusAlarmState(): Promise<FocusAlarmStatus | nu
   }
 }
 
-export async function requestNativeNotificationPermission(): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+export async function requestNativeNotificationPermission(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
   try {
-    await FocusAlarm.requestNotificationPermission();
+    const res = await FocusAlarm.requestNotificationPermission();
+    return Boolean(res.granted);
   } catch {
-    // Ignore errors
+    return false;
   }
 }
 
@@ -410,7 +583,6 @@ export async function startFocusAlert(
   },
 ): Promise<boolean> {
   if (settings.sound === "none" && !settings.vibrate) return false;
-
   ensureNativeAlarmListener();
   stopWebAudioAndTimers();
 

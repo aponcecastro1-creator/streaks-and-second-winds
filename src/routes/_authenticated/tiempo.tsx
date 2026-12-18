@@ -42,7 +42,9 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { playCompletionSound, prepareCompletionSound } from "@/lib/completion-sound";
 import {
+  ackNativePendingFinishedSessions,
   cancelNativeTimerAlarm,
+  getNativeLiveFocusSyncState,
   isFocusAlarmRinging,
   loadFocusAlertSettings,
   openBatteryOptimizationPermissionSettings,
@@ -56,9 +58,13 @@ import {
   startFocusAlert,
   stopFocusAlert,
   subscribeFocusAlarmRinging,
+  subscribeNativeFocusSessionChanged,
   syncNativeFocusAlarmState,
+  syncNativeLiveFocusSession,
   type FocusAlertSettings,
   type FocusSoundPreset,
+  type NativeLiveFocusSessionSnapshot,
+  type NativePendingFinishedSession,
 } from "@/lib/focus-alerts";
 import {
   focusSessionsQueryOptions,
@@ -143,7 +149,16 @@ export function TimeView() {
   const [scheduledAlarmInfo, setScheduledAlarmInfo] = useState<{
     triggerAtMs: number;
     exact: boolean;
-  } | null>(null);
+  } | null>(() => {
+    const initial = loadFocusTimerState();
+    if (initial.mode === "timer" && initial.status === "running" && initial.startedAt !== null) {
+      return {
+        triggerAtMs: initial.startedAt + Math.max(0, initial.targetMs - initial.accumulatedMs),
+        exact: true,
+      };
+    }
+    return null;
+  });
   const [nativePermissions, setNativePermissions] = useState({
     notificationsAllowed: true,
     exactAlarmAllowed: true,
@@ -163,25 +178,35 @@ export function TimeView() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const completingRef = useRef(false);
   const lastCompletedStartRef = useRef<number | null>(null);
+  const lastNativeAppliedAtRef = useRef(0);
+  const lastLocalChangeAtRef = useRef(0);
+  const skipNextNativePushRef = useRef(false);
+  const processedFinishedIdsRef = useRef(new Set<string>());
 
   const habitsById = useMemo(() => new Map(habits.map((h) => [h.id, h] as const)), [habits]);
   const habitsByIdRef = useRef(habitsById);
   habitsByIdRef.current = habitsById;
-
   const todayRef = useRef(today);
   todayRef.current = today;
-
   const alertSettingsRef = useRef(alertSettings);
   alertSettingsRef.current = alertSettings;
-
+  const nativePermissionsRef = useRef(nativePermissions);
+  nativePermissionsRef.current = nativePermissions;
   const createSessionMutateRef = useRef(createSession.mutateAsync);
   createSessionMutateRef.current = createSession.mutateAsync;
-
   const toggleCheckMutateRef = useRef(toggleCheck.mutateAsync);
   toggleCheckMutateRef.current = toggleCheck.mutateAsync;
 
   const updateTimerState = useCallback(
-    (updater: FocusTimerState | ((prev: FocusTimerState) => FocusTimerState)) => {
+    (
+      updater: FocusTimerState | ((prev: FocusTimerState) => FocusTimerState),
+      fromNative = false,
+    ) => {
+      if (fromNative) {
+        skipNextNativePushRef.current = true;
+      } else {
+        lastLocalChangeAtRef.current = Date.now();
+      }
       setTimerState((prev) => {
         const next = typeof updater === "function" ? updater(prev) : updater;
         saveFocusTimerState(next);
@@ -214,41 +239,17 @@ export function TimeView() {
     }
   }, []);
 
-  useEffect(() => {
-    const unsub = subscribeFocusAlarmRinging(setIsAlarmRinging);
-    void refreshNativeStatus();
-
-    const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        void refreshNativeStatus();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
-
-    const appListenerPromise = Capacitor.isNativePlatform()
-      ? App.addListener("appStateChange", ({ isActive }) => {
-          if (isActive) {
-            void refreshNativeStatus();
-          }
-        })
-      : null;
-
-    return () => {
-      unsub();
-      document.removeEventListener("visibilitychange", onVisible);
-      if (appListenerPromise) {
-        void appListenerPromise.then((handle) => handle.remove());
-      }
-    };
-  }, [refreshNativeStatus]);
-
   const finalizeSession = useCallback(
-    async (snapshot: FocusTimerState, durationSeconds: number, shouldRingAlarm: boolean) => {
+    async (
+      snapshot: FocusTimerState,
+      durationSeconds: number,
+      shouldRingAlarm: boolean,
+      completedAtIso?: string,
+    ) => {
       if (completingRef.current) return;
       if (snapshot.startedAt !== null && lastCompletedStartRef.current === snapshot.startedAt) {
         return;
       }
-
       completingRef.current = true;
       if (snapshot.startedAt !== null) {
         lastCompletedStartRef.current = snapshot.startedAt;
@@ -291,12 +292,12 @@ export function TimeView() {
       try {
         const currentToday = todayRef.current;
         const cleanLabel = validHabit ? null : snapshot.label.trim() || null;
-
         await createSessionMutateRef.current({
           habit_id: validHabit ? validHabit.id : null,
           duration_seconds: Math.max(1, Math.round(durationSeconds)),
           mode: snapshot.mode,
           label: cleanLabel,
+          ...(completedAtIso ? { completed_at: completedAtIso } : {}),
         });
 
         if (validHabit) {
@@ -329,9 +330,167 @@ export function TimeView() {
     [],
   );
 
+  const applyNativeSyncData = useCallback(
+    async (data: {
+      session: NativeLiveFocusSessionSnapshot;
+      pendingFinished: NativePendingFinishedSession[];
+    }) => {
+      const unhandledFinished = (data.pendingFinished ?? []).filter(
+        (item) => item.id && !processedFinishedIdsRef.current.has(item.id),
+      );
+
+      if (unhandledFinished.length > 0) {
+        const idsToAck: string[] = [];
+        for (const item of unhandledFinished) {
+          processedFinishedIdsRef.current.add(item.id);
+          idsToAck.push(item.id);
+          lastCompletedStartRef.current = null;
+          const snapshotForSave: FocusTimerState = {
+            mode: item.mode === "stopwatch" ? "stopwatch" : "timer",
+            status: "running",
+            targetMs: data.session.targetMs || 25 * 60_000,
+            accumulatedMs: item.durationSeconds * 1000,
+            startedAt: null,
+            habitId: item.habitId,
+            label: item.label ?? "",
+            autoCheckHabit: item.autoCheckHabit,
+          };
+          await finalizeSession(
+            snapshotForSave,
+            item.durationSeconds,
+            false,
+            new Date(item.completedAt).toISOString(),
+          );
+        }
+        await ackNativePendingFinishedSessions(idsToAck);
+        return;
+      }
+
+      const remote = data.session;
+      if (!remote || remote.updatedAt <= lastNativeAppliedAtRef.current) return;
+      if (remote.updatedAt <= lastLocalChangeAtRef.current) return;
+      lastNativeAppliedAtRef.current = remote.updatedAt;
+
+      const syncedState: FocusTimerState = {
+        mode: remote.mode === "stopwatch" ? "stopwatch" : "timer",
+        status:
+          remote.status === "running" || remote.status === "paused" ? remote.status : "idle",
+        targetMs: Math.max(60_000, remote.targetMs || 25 * 60_000),
+        accumulatedMs: Math.max(0, remote.accumulatedMs || 0),
+        startedAt: remote.startedAt && remote.startedAt > 0 ? remote.startedAt : null,
+        habitId: remote.habitId || null,
+        label: remote.label || "",
+        autoCheckHabit: remote.autoCheckHabit,
+      };
+
+      setNow(Date.now());
+      updateTimerState(syncedState, true);
+
+      if (syncedState.mode === "timer" && syncedState.status === "running") {
+        const triggerAtMs =
+          remote.triggerAtMs > 0
+            ? remote.triggerAtMs
+            : (syncedState.startedAt ?? Date.now()) +
+              Math.max(0, syncedState.targetMs - syncedState.accumulatedMs);
+        setScheduledAlarmInfo({
+          triggerAtMs,
+          exact: nativePermissionsRef.current.exactAlarmAllowed,
+        });
+      } else {
+        setScheduledAlarmInfo(null);
+      }
+    },
+    [finalizeSession, updateTimerState],
+  );
+
+  const reconcileNativeFocusState = useCallback(async () => {
+    const data = await getNativeLiveFocusSyncState();
+    if (data) {
+      await applyNativeSyncData(data);
+    }
+  }, [applyNativeSyncData]);
+
+  useEffect(() => {
+    const unsubRinging = subscribeFocusAlarmRinging(setIsAlarmRinging);
+    const unsubFocus = subscribeNativeFocusSessionChanged((data) => {
+      void applyNativeSyncData(data);
+    });
+    void refreshNativeStatus();
+    void reconcileNativeFocusState();
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshNativeStatus();
+        void reconcileNativeFocusState();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const appListenerPromise = Capacitor.isNativePlatform()
+      ? App.addListener("appStateChange", ({ isActive }) => {
+          if (isActive) {
+            void refreshNativeStatus();
+            void reconcileNativeFocusState();
+          }
+        })
+      : null;
+
+    return () => {
+      unsubRinging();
+      unsubFocus();
+      document.removeEventListener("visibilitychange", onVisible);
+      if (appListenerPromise) {
+        void appListenerPromise.then((handle) => handle.remove());
+      }
+    };
+  }, [applyNativeSyncData, reconcileNativeFocusState, refreshNativeStatus]);
+
+  // Sync JS FocusTimerState -> Native ongoing notification + lock screen controls
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    if (skipNextNativePushRef.current) {
+      skipNextNativePushRef.current = false;
+      return;
+    }
+
+    const linkedHabit = timerState.habitId ? habitsById.get(timerState.habitId) : undefined;
+    const displayTitle = linkedHabit?.name || timerState.label.trim() || "Sesión libre";
+    const triggerAtMs =
+      timerState.mode === "timer" &&
+      timerState.status === "running" &&
+      timerState.startedAt !== null
+        ? timerState.startedAt + Math.max(0, timerState.targetMs - timerState.accumulatedMs)
+        : 0;
+
+    void syncNativeLiveFocusSession({
+      mode: timerState.mode,
+      status: timerState.status,
+      targetMs: timerState.targetMs,
+      accumulatedMs: timerState.accumulatedMs,
+      startedAt: timerState.startedAt,
+      habitId: timerState.habitId,
+      displayTitle,
+      label: timerState.label,
+      autoCheckHabit: timerState.autoCheckHabit,
+      triggerAtMs,
+      settings: alertSettings,
+      alarmTitle: "¡Tiempo completado!",
+      alarmBody: `${displayTitle} · Toca «Detener alarma» para silenciar.`,
+    });
+  }, [
+    timerState.mode,
+    timerState.status,
+    timerState.targetMs,
+    timerState.accumulatedMs,
+    timerState.startedAt,
+    timerState.habitId,
+    timerState.label,
+    timerState.autoCheckHabit,
+    habitsById,
+    alertSettings,
+  ]);
+
   useEffect(() => {
     if (timerState.status !== "running") return;
-
     const checkTick = () => {
       const currentNow = Date.now();
       setNow(currentNow);
@@ -340,14 +499,12 @@ export function TimeView() {
         void finalizeSession(timerState, targetSec, true);
       }
     };
-
     checkTick();
     const interval = window.setInterval(checkTick, 250);
     const onVisible = () => {
       if (document.visibilityState === "visible") checkTick();
     };
     document.addEventListener("visibilitychange", onVisible);
-
     const appListenerPromise = Capacitor.isNativePlatform()
       ? App.addListener("appStateChange", ({ isActive }) => {
           if (isActive) checkTick();
@@ -405,9 +562,13 @@ export function TimeView() {
     prepareCompletionSound();
     setPendingHabitSync(null);
     lastCompletedStartRef.current = null;
+
+    if (Capacitor.isNativePlatform() && !nativePermissions.notificationsAllowed) {
+      void requestNativeNotificationPermission().then(() => refreshNativeStatus());
+    }
+
     const currentNow = Date.now();
     setNow(currentNow);
-
     if (timerState.mode === "timer") {
       const remainingMs = Math.max(0, timerState.targetMs - timerState.accumulatedMs);
       const triggerAtMs = currentNow + remainingMs;
@@ -426,7 +587,6 @@ export function TimeView() {
       setScheduledAlarmInfo(null);
       void cancelNativeTimerAlarm();
     }
-
     updateTimerState((prev) => ({
       ...prev,
       status: "running",
@@ -570,6 +730,29 @@ export function TimeView() {
           )}
         </p>
       </div>
+
+      {Capacitor.isNativePlatform() && !nativePermissions.notificationsAllowed && (
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-midpoint/40 bg-card/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <Bell className="mt-0.5 h-4 w-4 shrink-0 text-midpoint" />
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Activa las notificaciones para ver tu tiempo corriendo en vivo y controlar la sesión
+              desde la barra superior o la pantalla de bloqueo.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              void requestNativeNotificationPermission().then(() => refreshNativeStatus())
+            }
+            className="h-8 shrink-0 text-xs"
+          >
+            Permitir notificaciones
+          </Button>
+        </div>
+      )}
 
       {/* Timer Card */}
       <section className="mt-4 rounded-3xl border bg-card p-5 shadow-card sm:p-8">

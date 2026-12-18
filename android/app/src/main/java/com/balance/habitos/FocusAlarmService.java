@@ -8,8 +8,8 @@ import android.os.Build;
 import android.os.IBinder;
 
 public class FocusAlarmService extends Service {
-
-    public static final String ACTION_START_COUNTDOWN = "com.balance.habitos.ACTION_START_COUNTDOWN_SERVICE";
+    public static final String ACTION_UPDATE_LIVE_FOCUS = "com.balance.habitos.ACTION_UPDATE_LIVE_FOCUS";
+    public static final String ACTION_STOP_LIVE_FOCUS = "com.balance.habitos.ACTION_STOP_LIVE_FOCUS";
     public static final String ACTION_START_ALARM = "com.balance.habitos.ACTION_START_ALARM_SERVICE";
 
     private static volatile boolean running = false;
@@ -39,28 +39,45 @@ public class FocusAlarmService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) {
+            FocusSessionStore.Snapshot snap = FocusSessionStore.load(this);
             enterForeground(
                 FocusAlarmPlayer.COUNTDOWN_NOTIFICATION_ID,
-                FocusAlarmPlayer.buildCountdownNotification(this, 0L, "Balance")
+                FocusAlarmPlayer.buildLiveFocusNotification(this, snap)
             );
-            stopSelf();
+            if (snap.isIdle()) {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+                stopSelf();
+            }
             return START_NOT_STICKY;
         }
 
         String action = intent.getAction();
-        long triggerAtMs = intent.getLongExtra("triggerAtMs", 0L);
-        String title = intent.getStringExtra("title");
-
-        if (ACTION_START_COUNTDOWN.equals(action)) {
-            Notification countdownNotification = FocusAlarmPlayer.buildCountdownNotification(
-                this,
-                triggerAtMs,
-                title
-            );
-            enterForeground(FocusAlarmPlayer.COUNTDOWN_NOTIFICATION_ID, countdownNotification);
+        if (ACTION_STOP_LIVE_FOCUS.equals(action)) {
+            if (!FocusAlarmPlayer.isPlaying(this)) {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+                FocusAlarmPlayer.cancelCountdownNotification(this);
+                stopSelf();
+            }
             return START_NOT_STICKY;
         }
 
+        if (ACTION_UPDATE_LIVE_FOCUS.equals(action)) {
+            FocusSessionStore.Snapshot snap = FocusSessionStore.load(this);
+            if (snap.isIdle()) {
+                if (!FocusAlarmPlayer.isPlaying(this)) {
+                    stopForeground(STOP_FOREGROUND_REMOVE);
+                    FocusAlarmPlayer.cancelCountdownNotification(this);
+                    stopSelf();
+                }
+                return START_NOT_STICKY;
+            }
+            Notification liveNotification = FocusAlarmPlayer.buildLiveFocusNotification(this, snap);
+            enterForeground(FocusAlarmPlayer.COUNTDOWN_NOTIFICATION_ID, liveNotification);
+            return START_NOT_STICKY;
+        }
+
+        long triggerAtMs = intent.getLongExtra("triggerAtMs", 0L);
+        String title = intent.getStringExtra("title");
         String sound = intent.getStringExtra("sound");
         boolean vibrate = intent.getBooleanExtra("vibrate", true);
         String body = intent.getStringExtra("body");
@@ -80,9 +97,8 @@ public class FocusAlarmService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        // Si el usuario desliza para cerrar la app mientras solo corre la cuenta regresiva,
-        // cerramos el servicio limpio; AlarmManager.setAlarmClock permanece programado en el sistema.
-        if (!FocusAlarmPlayer.isPlaying(this)) {
+        FocusSessionStore.Snapshot snap = FocusSessionStore.load(this);
+        if (snap.isIdle() && !FocusAlarmPlayer.isPlaying(this)) {
             FocusAlarmPlayer.cancelCountdownNotification(this);
             stopSelf();
         }

@@ -34,11 +34,12 @@ import java.text.DateFormat;
 import java.util.Date;
 
 public final class FocusAlarmPlayer {
-
     public static final String CHANNEL_ID = "balance_focus_alarm_v3";
     public static final String CHANNEL_VIBRATE_ID = "balance_focus_alarm_vibrate_v2";
     public static final String FALLBACK_CHANNEL_ID = "balance_focus_alarm_fallback_v1";
-    public static final String COUNTDOWN_CHANNEL_ID = "balance_focus_countdown_v1";
+    public static final String LIVE_FOCUS_CHANNEL_ID = "balance_focus_live_v2";
+    public static final String HABIT_REMINDER_CHANNEL_ID = "balance_habit_reminders_v1";
+
     public static final int NOTIFICATION_ID = 4109;
     public static final int COUNTDOWN_NOTIFICATION_ID = 4108;
     public static final String CUSTOM_AUDIO_FILENAME = "focus_custom_alarm.dat";
@@ -83,7 +84,7 @@ public final class FocusAlarmPlayer {
     public static void clearUiActivity(Activity activity) {
         synchronized (LOCK) {
             if (activeUiActivity.get() == activity) {
-                activeUiActivity.clear();
+                activeUiActivity = new WeakReference<>(null);
             }
         }
     }
@@ -199,22 +200,36 @@ public final class FocusAlarmPlayer {
         fallbackChannel.setBypassDnd(true);
         nm.createNotificationChannel(fallbackChannel);
 
-        NotificationChannel countdownChannel = new NotificationChannel(
-            COUNTDOWN_CHANNEL_ID,
-            "Temporizador en curso",
-            NotificationManager.IMPORTANCE_LOW
+        NotificationChannel liveFocusChannel = new NotificationChannel(
+            LIVE_FOCUS_CHANNEL_ID,
+            "Enfoque en tiempo real",
+            NotificationManager.IMPORTANCE_DEFAULT
         );
-        countdownChannel.setDescription("Mantiene activo el temporizador aunque bloquees la pantalla.");
-        countdownChannel.setSound(null, null);
-        countdownChannel.enableVibration(false);
-        countdownChannel.setShowBadge(false);
-        nm.createNotificationChannel(countdownChannel);
+        liveFocusChannel.setDescription(
+            "Muestra el temporizador o cronómetro en vivo en la barra y pantalla de bloqueo."
+        );
+        liveFocusChannel.setSound(null, null);
+        liveFocusChannel.enableVibration(false);
+        liveFocusChannel.setShowBadge(false);
+        liveFocusChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(liveFocusChannel);
+
+        NotificationChannel habitReminderChannel = new NotificationChannel(
+            HABIT_REMINDER_CHANNEL_ID,
+            "Recordatorios de hábitos",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        habitReminderChannel.setDescription(
+            "Recordatorios diarios por hábito y alerta nocturna de las 10 PM."
+        );
+        habitReminderChannel.enableVibration(true);
+        habitReminderChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(habitReminderChannel);
     }
 
-    public static Notification buildCountdownNotification(
+    public static Notification buildLiveFocusNotification(
         Context context,
-        long triggerAtMs,
-        String title
+        FocusSessionStore.Snapshot snap
     ) {
         Context appContext = context.getApplicationContext();
         createNotificationChannel(appContext);
@@ -230,25 +245,119 @@ public final class FocusAlarmPlayer {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        String endTimeText = triggerAtMs > 0L
-            ? "Termina a las " + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(triggerAtMs))
-            : "En curso";
-        String safeTitle = (title != null && !title.trim().isEmpty())
-            ? title
-            : "Temporizador de enfoque activo";
+        long now = System.currentTimeMillis();
+        boolean isRunning = snap.isRunning();
+        boolean isTimer = snap.isTimer();
+        String statusText = isRunning ? "Enfoque activo" : "En pausa";
+        String safeLabel = snap.displayTitle;
 
-        return new NotificationCompat.Builder(appContext, COUNTDOWN_CHANNEL_ID)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(
+            appContext,
+            LIVE_FOCUS_CHANNEL_ID
+        )
             .setSmallIcon(appContext.getApplicationInfo().icon)
-            .setContentTitle(safeTitle)
-            .setContentText(endTimeText)
+            .setSubText(statusText)
             .setOngoing(true)
+            .setAutoCancel(false)
             .setSilent(true)
             .setOnlyAlertOnce(true)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(openPending)
-            .build();
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setContentIntent(openPending);
+
+        if (isRunning) {
+            builder.setContentTitle(statusText + " · " + safeLabel);
+            builder.setUsesChronometer(true).setShowWhen(true);
+            if (isTimer) {
+                long whenMs = now + snap.getRemainingMs(now);
+                String exactAlarmStr = DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(whenMs));
+                builder
+                    .setChronometerCountDown(true)
+                    .setWhen(whenMs)
+                    .setContentText("Temporizador · Alarma a las " + exactAlarmStr);
+            } else {
+                long whenMs = now - snap.getElapsedMs(now);
+                builder
+                    .setChronometerCountDown(false)
+                    .setWhen(whenMs)
+                    .setContentText("Cronómetro en vivo · " + safeLabel);
+            }
+        } else {
+            String frozenClock = FocusSessionStore.formatClock(snap.getDisplaySeconds(now));
+            builder
+                .setUsesChronometer(false)
+                .setShowWhen(false)
+                .setContentTitle(statusText + " · " + frozenClock + " · " + safeLabel)
+                .setContentText((isTimer ? "Temporizador" : "Cronómetro") + " en pausa · Toca Reanudar");
+        }
+
+        // Prevent swipe-dismiss on Android 14+ by immediately re-posting if cleared while active
+        Intent repostIntent = new Intent(appContext, FocusAlarmReceiver.class);
+        repostIntent.setAction(FocusAlarmReceiver.ACTION_REPOST_LIVE);
+        PendingIntent repostPending = PendingIntent.getBroadcast(
+            appContext,
+            4114,
+            repostIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        builder.setDeleteIntent(repostPending);
+
+        // Action 1: Pausar / Reanudar
+        Intent toggleIntent = new Intent(appContext, FocusAlarmReceiver.class);
+        toggleIntent.setAction(
+            isRunning ? FocusAlarmReceiver.ACTION_FOCUS_PAUSE : FocusAlarmReceiver.ACTION_FOCUS_RESUME
+        );
+        PendingIntent togglePending = PendingIntent.getBroadcast(
+            appContext,
+            isRunning ? 4110 : 4111,
+            toggleIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        builder.addAction(0, isRunning ? "Pausar" : "Reanudar", togglePending);
+
+        // Action 2 (Stopwatch only): Terminar y guardar
+        if (!isTimer) {
+            Intent finishIntent = new Intent(appContext, FocusAlarmReceiver.class);
+            finishIntent.setAction(FocusAlarmReceiver.ACTION_FOCUS_FINISH);
+            PendingIntent finishPending = PendingIntent.getBroadcast(
+                appContext,
+                4112,
+                finishIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            builder.addAction(0, "Terminar y guardar", finishPending);
+        }
+
+        // Action 2/3: Reiniciar
+        Intent resetIntent = new Intent(appContext, FocusAlarmReceiver.class);
+        resetIntent.setAction(FocusAlarmReceiver.ACTION_FOCUS_RESET);
+        PendingIntent resetPending = PendingIntent.getBroadcast(
+            appContext,
+            4113,
+            resetIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        builder.addAction(0, "Reiniciar", resetPending);
+
+        Notification notification = builder.build();
+        notification.flags |= Notification.FLAG_ONGOING_EVENT | Notification.FLAG_NO_CLEAR;
+        return notification;
+    }
+
+    public static void postLiveFocusNotification(
+        Context context,
+        FocusSessionStore.Snapshot snap
+    ) {
+        Context appContext = context.getApplicationContext();
+        NotificationManager nm = (NotificationManager) appContext.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        try {
+            nm.notify(COUNTDOWN_NOTIFICATION_ID, buildLiveFocusNotification(appContext, snap));
+        } catch (SecurityException ignored) {
+            // POST_NOTIFICATIONS might not be granted yet
+        }
     }
 
     public static Notification buildNotification(Context context, String title, String body) {
@@ -353,7 +462,6 @@ public final class FocusAlarmPlayer {
         Context appContext = context.getApplicationContext();
         cancelCountdownNotification(appContext);
         startAudioAndVibrateOnly(context, soundMode, vibrate, triggerAtMs);
-
         NotificationManager nm = (NotificationManager) appContext.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
             try {
@@ -382,6 +490,7 @@ public final class FocusAlarmPlayer {
     ) {
         Context appContext = context.getApplicationContext();
         Context callerContext = context != null ? context : appContext;
+
         synchronized (LOCK) {
             stopMediaAndVibratorLocked(appContext);
             acquireWakeLockLocked(appContext);
@@ -421,54 +530,66 @@ public final class FocusAlarmPlayer {
 
     public static void stop(Context context) {
         Context appContext = context.getApplicationContext();
+        long stoppedTrigger;
         synchronized (LOCK) {
             stopMediaAndVibratorLocked(appContext);
 
-            long activeTrigger = prefs(appContext).getLong(KEY_ACTIVE_TRIGGER, 0L);
-            long prevStopped = prefs(appContext).getLong(KEY_STOPPED_TRIGGER, 0L);
-            long stoppedTrigger = activeTrigger > 0L ? activeTrigger : prevStopped;
+            SharedPreferences prefs = prefs(appContext);
+            long activeTrigger = prefs.getLong(KEY_ACTIVE_TRIGGER, 0L);
+            long pendingTrigger = prefs.getLong(KEY_PENDING_TRIGGER, 0L);
+            stoppedTrigger = activeTrigger > 0L ? activeTrigger : pendingTrigger;
 
-            prefs(appContext)
-                .edit()
-                .putBoolean(KEY_RINGING, false)
-                .putLong(KEY_ACTIVE_TRIGGER, 0L)
-                .putLong(KEY_STOPPED_TRIGGER, stoppedTrigger)
-                .apply();
-
-            NotificationManager nm = (NotificationManager) appContext.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) {
-                nm.cancel(NOTIFICATION_ID);
-                nm.cancel(COUNTDOWN_NOTIFICATION_ID);
+            SharedPreferences.Editor editor = prefs.edit();
+            editor.putBoolean(KEY_RINGING, false);
+            editor.putLong(KEY_ACTIVE_TRIGGER, 0L);
+            if (stoppedTrigger > 0L) {
+                editor.putLong(KEY_STOPPED_TRIGGER, stoppedTrigger);
             }
+            editor.apply();
 
-            try {
-                appContext.stopService(new Intent(appContext, FocusAlarmService.class));
-            } catch (Exception ignored) {
-                // Ignore if service was not running
-            }
-
-            FocusAlarmActivity.finishIfOpen();
             notifyListenerLocked(false, 0L, stoppedTrigger);
         }
+
+        NotificationManager nm = (NotificationManager) appContext.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.cancel(NOTIFICATION_ID);
+        }
+        try {
+            appContext.stopService(new Intent(appContext, FocusAlarmService.class));
+        } catch (Exception ignored) {
+            // Ignore stop service errors
+        }
+        FocusAlarmActivity.finishIfOpen();
     }
 
     public static void stopMediaAndVibratorOnly(Context context) {
+        Context appContext = context.getApplicationContext();
         synchronized (LOCK) {
-            stopMediaAndVibratorLocked(context.getApplicationContext());
+            stopMediaAndVibratorLocked(appContext);
         }
     }
 
+    private static Uri resolveDefaultAlarmUri() {
+        Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        if (uri == null) {
+            uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+        }
+        if (uri == null) {
+            uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        }
+        return uri;
+    }
+
     private static void acquireWakeLockLocked(Context appContext) {
+        PowerManager pm = (PowerManager) appContext.getSystemService(Context.POWER_SERVICE);
+        if (pm == null) return;
         try {
-            PowerManager pm = (PowerManager) appContext.getSystemService(Context.POWER_SERVICE);
-            if (pm != null) {
-                activeWakeLock = pm.newWakeLock(
-                    PowerManager.PARTIAL_WAKE_LOCK,
-                    "Balance:FocusAlarmRingingLock"
-                );
-                activeWakeLock.setReferenceCounted(false);
-                activeWakeLock.acquire(AUTO_STOP_MS + 5000L);
-            }
+            PowerManager.WakeLock wakeLock = pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "Balance:FocusAlarmServiceWakeLock"
+            );
+            wakeLock.acquire(AUTO_STOP_MS + 5000L);
+            activeWakeLock = wakeLock;
         } catch (Exception ignored) {
             // Ignore wake lock failures
         }
@@ -480,24 +601,12 @@ public final class FocusAlarmPlayer {
             if (am == null) return;
             AudioFocusRequest req = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(alarmAttrs)
-                .setAcceptsDelayedFocusGain(false)
                 .build();
             am.requestAudioFocus(req);
             activeAudioFocusRequest = req;
         } catch (Exception ignored) {
-            // Ignore audio focus errors
+            // Ignore audio focus failure
         }
-    }
-
-    private static Uri resolveDefaultAlarmUri() {
-        Uri alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-        if (alarmUri == null) {
-            alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-        }
-        if (alarmUri == null) {
-            alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-        }
-        return alarmUri;
     }
 
     private static boolean startMediaPlayerLocked(
@@ -505,38 +614,32 @@ public final class FocusAlarmPlayer {
         String soundMode,
         AudioAttributes alarmAttrs
     ) {
-        MediaPlayer player = null;
+        MediaPlayer mp = new MediaPlayer();
         try {
-            player = new MediaPlayer();
-            player.setAudioAttributes(alarmAttrs);
-            player.setWakeMode(appContext, PowerManager.PARTIAL_WAKE_LOCK);
-
-            File customFile = new File(appContext.getFilesDir(), CUSTOM_AUDIO_FILENAME);
-            if ("custom".equals(soundMode) && customFile.exists() && customFile.length() > 0L) {
+            mp.setAudioAttributes(alarmAttrs);
+            mp.setLooping(true);
+            if ("custom".equals(soundMode) && hasCustomAudioFile(appContext)) {
+                File customFile = new File(appContext.getFilesDir(), CUSTOM_AUDIO_FILENAME);
                 try (FileInputStream fis = new FileInputStream(customFile)) {
-                    player.setDataSource(fis.getFD());
+                    mp.setDataSource(fis.getFD());
                 }
             } else {
                 Uri alarmUri = resolveDefaultAlarmUri();
                 if (alarmUri == null) {
-                    player.release();
+                    mp.release();
                     return false;
                 }
-                player.setDataSource(appContext, alarmUri);
+                mp.setDataSource(appContext, alarmUri);
             }
-
-            player.setLooping(true);
-            player.prepare();
-            player.start();
-            activePlayer = player;
+            mp.prepare();
+            mp.start();
+            activePlayer = mp;
             return true;
         } catch (Exception ignored) {
-            if (player != null) {
-                try {
-                    player.release();
-                } catch (Exception ignoredRelease) {
-                    // Ignore release error
-                }
+            try {
+                mp.release();
+            } catch (Exception ignored2) {
+                // Ignore
             }
             return false;
         }
@@ -544,9 +647,9 @@ public final class FocusAlarmPlayer {
 
     private static boolean startRingtoneFallbackLocked(Context appContext, AudioAttributes alarmAttrs) {
         try {
-            Uri alarmUri = resolveDefaultAlarmUri();
-            if (alarmUri == null) return false;
-            Ringtone ringtone = RingtoneManager.getRingtone(appContext, alarmUri);
+            Uri uri = resolveDefaultAlarmUri();
+            if (uri == null) return false;
+            Ringtone ringtone = RingtoneManager.getRingtone(appContext, uri);
             if (ringtone == null) return false;
             ringtone.setAudioAttributes(alarmAttrs);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -600,7 +703,6 @@ public final class FocusAlarmPlayer {
         int alarmIntensity = readSystemIntSafe(cr, "alarm_vibration_intensity", -1);
         int ringIntensity = readSystemIntSafe(cr, "ring_vibration_intensity", -1);
         int notifIntensity = readSystemIntSafe(cr, "notification_vibration_intensity", -1);
-
         if (alarmIntensity > 0) {
             return VibrationAttributes.USAGE_ALARM;
         }
@@ -649,7 +751,6 @@ public final class FocusAlarmPlayer {
                 vib = obtainVibrator(vibContext);
             }
             if (vib == null) return;
-
             activeVibrator = vib;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 VibrationEffect pulse = VibrationEffect.createOneShot(

@@ -1,3 +1,4 @@
+import { Bell, ShieldCheck } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DEFAULT_GOAL_DAYS,
@@ -21,11 +23,19 @@ import {
 } from "@/lib/habit-defaults";
 import { HABIT_ICONS } from "@/lib/habit-icons";
 import {
+  DEFAULT_REMINDER_TIME,
+  isNotificationPermissionGranted,
+  readHabitReminder,
+  requestFriendlyNotificationPermission,
+  saveHabitReminder,
+} from "@/lib/habit-reminders";
+import {
   useCreateHabit,
   useUpdateHabit,
   type HabitFormValues,
   type HabitRow,
 } from "@/lib/habits-api";
+import { getCurrentUserId } from "@/lib/offline-sync";
 import { cn } from "@/lib/utils";
 import { TugTrack } from "./TugTrack";
 
@@ -47,6 +57,10 @@ interface Props {
 export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<HabitFormValues>(EMPTY);
+  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [reminderTime, setReminderTime] = useState(DEFAULT_REMINDER_TIME);
+  const [notifAllowed, setNotifAllowed] = useState(true);
+
   const create = useCreateHabit();
   const update = useUpdateHabit();
   const isEdit = !!habit;
@@ -66,10 +80,33 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
           }
         : EMPTY,
     );
+
+    if (habit) {
+      const existing = readHabitReminder(habit.user_id, habit.id);
+      setReminderEnabled(existing.enabled);
+      setReminderTime(existing.time);
+    } else {
+      setReminderEnabled(false);
+      setReminderTime(DEFAULT_REMINDER_TIME);
+    }
+
+    void isNotificationPermissionGranted().then(setNotifAllowed);
   }, [open, habit]);
 
   const set = <K extends keyof HabitFormValues>(key: K, v: HabitFormValues[K]) =>
     setValues((s) => ({ ...s, [key]: v }));
+
+  const handleReminderToggle = async (checked: boolean) => {
+    setReminderEnabled(checked);
+    if (!checked) return;
+    const alreadyGranted = await isNotificationPermissionGranted();
+    if (alreadyGranted) {
+      setNotifAllowed(true);
+      return;
+    }
+    const granted = await requestFriendlyNotificationPermission();
+    setNotifAllowed(granted);
+  };
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -96,11 +133,24 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
     }
 
     try {
+      const userId = habit?.user_id ?? (await getCurrentUserId());
       if (isEdit && habit) {
         await update.mutateAsync({ id: habit.id, values: clean });
+        if (userId) {
+          saveHabitReminder(userId, habit.id, {
+            enabled: reminderEnabled,
+            time: reminderTime,
+          });
+        }
         toast.success("Hábito actualizado");
       } else {
         const row = await create.mutateAsync(clean);
+        if (userId) {
+          saveHabitReminder(userId, row.id, {
+            enabled: reminderEnabled,
+            time: reminderTime,
+          });
+        }
         toast.success("Hábito creado. Empiezas en el punto medio.");
         onCreated?.(row.id);
       }
@@ -191,6 +241,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
                 className="w-24 font-mono"
               />
             </div>
+
             <div className="min-w-0 rounded-xl border bg-surface p-4">
               <TugTrack
                 value={0}
@@ -204,6 +255,59 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
                 versión.
               </p>
             </div>
+          </div>
+
+          {/* Recordatorio diario opcional */}
+          <div className="min-w-0 space-y-3 rounded-xl border border-border/80 bg-muted/30 p-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <Label
+                htmlFor="habit-reminder-switch"
+                className="flex min-w-0 cursor-pointer items-center gap-2 text-sm font-medium"
+              >
+                <Bell className="h-4 w-4 shrink-0 text-progress" />
+                <span className="truncate">Recordatorio diario</span>
+              </Label>
+              <Switch
+                id="habit-reminder-switch"
+                checked={reminderEnabled}
+                onCheckedChange={(checked) => void handleReminderToggle(checked)}
+              />
+            </div>
+
+            {reminderEnabled && (
+              <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3">
+                <Label htmlFor="habit-reminder-time" className="text-xs text-muted-foreground">
+                  Hora del aviso
+                </Label>
+                <Input
+                  id="habit-reminder-time"
+                  type="time"
+                  value={reminderTime}
+                  onChange={(e) => setReminderTime(e.target.value || DEFAULT_REMINDER_TIME)}
+                  className="h-9 w-36 font-mono text-sm"
+                />
+              </div>
+            )}
+
+            {reminderEnabled && !notifAllowed && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-midpoint/40 bg-midpoint/10 px-3 py-2 text-xs">
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-midpoint" />
+                  Activa las notificaciones para recibir este aviso.
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    void requestFriendlyNotificationPermission().then(setNotifAllowed)
+                  }
+                  className="h-7 shrink-0 px-2.5 text-[11px]"
+                >
+                  Permitir
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="min-w-0 space-y-2">
