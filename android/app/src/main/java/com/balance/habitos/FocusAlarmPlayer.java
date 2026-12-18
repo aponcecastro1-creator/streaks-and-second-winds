@@ -21,11 +21,14 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.provider.Settings;
+import android.view.View;
+import android.widget.RemoteViews;
 import androidx.core.app.NotificationCompat;
 import java.io.File;
 import java.io.FileInputStream;
@@ -227,6 +230,34 @@ public final class FocusAlarmPlayer {
         nm.createNotificationChannel(habitReminderChannel);
     }
 
+    private static void populateLiveRemoteViews(
+        RemoteViews views,
+        FocusSessionStore.Snapshot snap,
+        String safeLabel,
+        String detailText,
+        long nowWall,
+        long nowElapsed
+    ) {
+        views.setTextViewText(R.id.focus_notif_title, safeLabel);
+        views.setTextViewText(R.id.focus_notif_subtitle, detailText);
+
+        if (snap.isRunning()) {
+            long baseElapsed = snap.isTimer()
+                ? (nowElapsed + snap.getRemainingMs(nowWall))
+                : (nowElapsed - snap.getElapsedMs(nowWall));
+            views.setChronometerCountDown(R.id.focus_notif_chronometer, snap.isTimer());
+            views.setChronometer(R.id.focus_notif_chronometer, baseElapsed, null, true);
+            views.setViewVisibility(R.id.focus_notif_chronometer, View.VISIBLE);
+            views.setViewVisibility(R.id.focus_notif_paused_time, View.GONE);
+        } else {
+            String frozenClock = FocusSessionStore.formatClock(snap.getDisplaySeconds(nowWall));
+            views.setChronometer(R.id.focus_notif_chronometer, nowElapsed, null, false);
+            views.setViewVisibility(R.id.focus_notif_chronometer, View.GONE);
+            views.setTextViewText(R.id.focus_notif_paused_time, frozenClock);
+            views.setViewVisibility(R.id.focus_notif_paused_time, View.VISIBLE);
+        }
+    }
+
     public static Notification buildLiveFocusNotification(
         Context context,
         FocusSessionStore.Snapshot snap
@@ -245,11 +276,38 @@ public final class FocusAlarmPlayer {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        long now = System.currentTimeMillis();
+        long nowWall = System.currentTimeMillis();
+        long nowElapsed = SystemClock.elapsedRealtime();
         boolean isRunning = snap.isRunning();
         boolean isTimer = snap.isTimer();
         String statusText = isRunning ? "Enfoque activo" : "En pausa";
         String safeLabel = snap.displayTitle;
+
+        String detailText;
+        if (isRunning) {
+            if (isTimer) {
+                long whenMs = nowWall + snap.getRemainingMs(nowWall);
+                String exactAlarmStr = DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(whenMs));
+                detailText = "Temporizador · Alarma a las " + exactAlarmStr;
+            } else {
+                detailText = "Cronómetro en vivo";
+            }
+        } else {
+            detailText = isTimer
+                ? "Temporizador · Toca Reanudar para continuar"
+                : "Cronómetro · Toca Reanudar o Terminar";
+        }
+
+        RemoteViews compactViews = new RemoteViews(
+            appContext.getPackageName(),
+            R.layout.notification_focus_live_compact
+        );
+        RemoteViews expandedViews = new RemoteViews(
+            appContext.getPackageName(),
+            R.layout.notification_focus_live_expanded
+        );
+        populateLiveRemoteViews(compactViews, snap, safeLabel, detailText, nowWall, nowElapsed);
+        populateLiveRemoteViews(expandedViews, snap, safeLabel, detailText, nowWall, nowElapsed);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(
             appContext,
@@ -257,6 +315,14 @@ public final class FocusAlarmPlayer {
         )
             .setSmallIcon(appContext.getApplicationInfo().icon)
             .setSubText(statusText)
+            .setContentTitle(safeLabel)
+            .setContentText(detailText)
+            .setUsesChronometer(false)
+            .setShowWhen(false)
+            .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(compactViews)
+            .setCustomBigContentView(expandedViews)
+            .setCustomHeadsUpContentView(compactViews)
             .setOngoing(true)
             .setAutoCancel(false)
             .setSilent(true)
@@ -267,35 +333,10 @@ public final class FocusAlarmPlayer {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openPending);
 
-        if (isRunning) {
-            builder.setContentTitle(statusText + " · " + safeLabel);
-            builder.setUsesChronometer(true).setShowWhen(true);
-            if (isTimer) {
-                long whenMs = now + snap.getRemainingMs(now);
-                String exactAlarmStr = DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(whenMs));
-                builder
-                    .setChronometerCountDown(true)
-                    .setWhen(whenMs)
-                    .setContentText("Temporizador · Alarma a las " + exactAlarmStr);
-            } else {
-                long whenMs = now - snap.getElapsedMs(now);
-                builder
-                    .setChronometerCountDown(false)
-                    .setWhen(whenMs)
-                    .setContentText("Cronómetro en vivo · " + safeLabel);
-            }
-        } else {
-            String frozenClock = FocusSessionStore.formatClock(snap.getDisplaySeconds(now));
-            builder
-                .setUsesChronometer(false)
-                .setShowWhen(false)
-                .setContentTitle(statusText + " · " + frozenClock + " · " + safeLabel)
-                .setContentText((isTimer ? "Temporizador" : "Cronómetro") + " en pausa · Toca Reanudar");
-        }
-
         // Prevent swipe-dismiss on Android 14+ by immediately re-posting if cleared while active
         Intent repostIntent = new Intent(appContext, FocusAlarmReceiver.class);
         repostIntent.setAction(FocusAlarmReceiver.ACTION_REPOST_LIVE);
+        repostIntent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
         PendingIntent repostPending = PendingIntent.getBroadcast(
             appContext,
             4114,
@@ -309,6 +350,7 @@ public final class FocusAlarmPlayer {
         toggleIntent.setAction(
             isRunning ? FocusAlarmReceiver.ACTION_FOCUS_PAUSE : FocusAlarmReceiver.ACTION_FOCUS_RESUME
         );
+        toggleIntent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
         PendingIntent togglePending = PendingIntent.getBroadcast(
             appContext,
             isRunning ? 4110 : 4111,
@@ -321,6 +363,7 @@ public final class FocusAlarmPlayer {
         if (!isTimer) {
             Intent finishIntent = new Intent(appContext, FocusAlarmReceiver.class);
             finishIntent.setAction(FocusAlarmReceiver.ACTION_FOCUS_FINISH);
+            finishIntent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
             PendingIntent finishPending = PendingIntent.getBroadcast(
                 appContext,
                 4112,
@@ -333,6 +376,7 @@ public final class FocusAlarmPlayer {
         // Action 2/3: Reiniciar
         Intent resetIntent = new Intent(appContext, FocusAlarmReceiver.class);
         resetIntent.setAction(FocusAlarmReceiver.ACTION_FOCUS_RESET);
+        resetIntent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
         PendingIntent resetPending = PendingIntent.getBroadcast(
             appContext,
             4113,
