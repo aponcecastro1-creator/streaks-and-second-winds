@@ -424,6 +424,7 @@ public class FocusAlarmPlugin extends Plugin {
         call.resolve(res);
     }
 
+    @SuppressWarnings("unused")
     @PermissionCallback
     private void notificationsPermsCallback(PluginCall call) {
         boolean granted = NotificationManagerCompat.from(getContext()).areNotificationsEnabled();
@@ -451,14 +452,14 @@ public class FocusAlarmPlugin extends Plugin {
     public void openBatteryOptimizationSettings(PluginCall call) {
         Context context = getContext();
         try {
-            Intent intent = new Intent(
-                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                Uri.parse("package:" + context.getPackageName())
-            );
+            Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
         } catch (Exception ignored) {
-            Intent fallback = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            Intent fallback = new Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + context.getPackageName())
+            );
             fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(fallback);
         }
