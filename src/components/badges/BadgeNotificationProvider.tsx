@@ -5,12 +5,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { BadgeMedallion } from "./BadgeMedallion";
 import {
   BadgeNotificationContext,
+  buildBadgeCounts,
   buildBadgeSnapshot,
   diffBadgeSnapshots,
+  readBadgeCounts,
   readBadgeSnapshot,
   readUnseenBadges,
+  writeBadgeCounts,
   writeBadgeSnapshot,
   writeUnseenBadges,
+  type BadgeCounts,
   type BadgeSnapshot,
   type BadgeUnlockNotice,
 } from "@/lib/badge-notifications";
@@ -46,11 +50,13 @@ export function BadgeNotificationProvider({
   const [focusBadgeId, setFocusBadgeId] = useState<string | null>(null);
   const [focusTrigger, setFocusTrigger] = useState(0);
   const prevSnapshotRef = useRef<BadgeSnapshot | null>(null);
+  const prevCountsRef = useRef<BadgeCounts | null>(null);
   const trackedUserRef = useRef<string>(userId);
 
   if (trackedUserRef.current !== userId) {
     trackedUserRef.current = userId;
     prevSnapshotRef.current = null;
+    prevCountsRef.current = null;
   }
 
   useEffect(() => {
@@ -82,20 +88,39 @@ export function BadgeNotificationProvider({
       const stored = readBadgeSnapshot(userId);
       if (!stored) {
         const initial = buildBadgeSnapshot(summary.badges);
+        const initialCounts = buildBadgeCounts(summary.badges);
         prevSnapshotRef.current = initial;
+        prevCountsRef.current = initialCounts;
         writeBadgeSnapshot(userId, initial);
+        writeBadgeCounts(userId, initialCounts);
         return;
       }
       prevSnapshotRef.current = stored;
     }
 
-    const { notices, nextSnapshot, changed } = diffBadgeSnapshots(
+    if (!prevCountsRef.current) {
+      const storedCounts = readBadgeCounts(userId);
+      if (!storedCounts) {
+        const initialCounts = buildBadgeCounts(summary.badges);
+        prevCountsRef.current = initialCounts;
+        writeBadgeCounts(userId, initialCounts);
+      } else {
+        prevCountsRef.current = storedCounts;
+      }
+    }
+
+    const { notices, nextSnapshot, nextCounts, changed, countsChanged } = diffBadgeSnapshots(
       prevSnapshotRef.current,
       summary.badges,
+      prevCountsRef.current,
     );
     if (changed) {
       prevSnapshotRef.current = nextSnapshot;
       writeBadgeSnapshot(userId, nextSnapshot);
+    }
+    if (countsChanged) {
+      prevCountsRef.current = nextCounts;
+      writeBadgeCounts(userId, nextCounts);
     }
     if (notices.length === 0) return;
 
@@ -155,7 +180,7 @@ export function BadgeNotificationProvider({
       {children}
       {current && (
         <div
-          key={`${current.id}-${current.tier}-${current.event}`}
+          key={`${current.id}-${current.tier}-${current.event}-${current.count ?? 1}`}
           role="status"
           aria-live="polite"
           className={cn(
@@ -180,7 +205,9 @@ export function BadgeNotificationProvider({
               <p className="truncate text-[10px] font-bold uppercase tracking-wider text-yellow-400">
                 {current.event === "unlocked"
                   ? "¡Insignia desbloqueada!"
-                  : `¡Evolución a ${TIER_LABEL[current.tier]}!`}
+                  : current.event === "stacked"
+                    ? `¡Insignia acumulada (×${current.count})!`
+                    : `¡Evolución a ${TIER_LABEL[current.tier]}!`}
               </p>
               <p className="truncate text-sm font-bold text-foreground">{current.name}</p>
               <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">

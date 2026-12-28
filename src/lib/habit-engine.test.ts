@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { addDays, computeHabitState, getPhase, projectFutures } from "./habit-engine";
+import {
+  addDays,
+  computeHabitState,
+  getHabitRiskInfo,
+  getPhase,
+  projectFutures,
+} from "./habit-engine";
 
 const start = "2026-01-01";
 
@@ -155,5 +161,59 @@ describe("habit engine", () => {
   it("half the goal marks the consolidating phase", () => {
     expect(getPhase(32, 64).key).toBe("consolidating");
     expect(getPhase(-32, 64).key).toBe("fading");
+  });
+
+  it("flags 1 missed day as warning and 2+ as danger even with positive balance", () => {
+    const checks = Array.from({ length: 10 }, (_, i) => addDays(start, i));
+
+    const onTrack = computeHabitState({
+      startDate: start,
+      goalDays: 21,
+      checkDates: checks,
+      today: addDays(start, 10),
+    });
+    expect(getHabitRiskInfo(onTrack)).toEqual({
+      level: "none",
+      missedStreak: 0,
+      recoveredToday: false,
+    });
+
+    const warning = computeHabitState({
+      startDate: start,
+      goalDays: 21,
+      checkDates: checks,
+      today: addDays(start, 11),
+    });
+    expect(warning.value).toBe(9);
+    expect(getHabitRiskInfo(warning)).toEqual({
+      level: "warning",
+      missedStreak: 1,
+      recoveredToday: false,
+    });
+
+    const danger = computeHabitState({
+      startDate: start,
+      goalDays: 21,
+      checkDates: checks,
+      today: addDays(start, 12),
+    });
+    expect(danger.value).toBe(8);
+    expect(getHabitRiskInfo(danger)).toEqual({
+      level: "danger",
+      missedStreak: 2,
+      recoveredToday: false,
+    });
+
+    const recovered = computeHabitState({
+      startDate: start,
+      goalDays: 21,
+      checkDates: [...checks, addDays(start, 12)],
+      today: addDays(start, 12),
+    });
+    expect(getHabitRiskInfo(recovered)).toEqual({
+      level: "none",
+      missedStreak: 0,
+      recoveredToday: true,
+    });
   });
 });

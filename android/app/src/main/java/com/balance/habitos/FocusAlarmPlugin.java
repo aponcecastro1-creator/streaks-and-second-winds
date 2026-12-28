@@ -245,15 +245,31 @@ public class FocusAlarmPlugin extends Plugin {
     @PluginMethod
     public void syncHabitNotifications(PluginCall call) {
         String today = call.getString("today", HabitReminderStore.todayIso());
-        int pendingCount = call.getInt("pendingCount", 0);
-        int totalHabitsCount = call.getInt("totalHabitsCount", 0);
+        Integer pendingCount = call.getInt("pendingCount", 0);
+        Integer totalHabitsCount = call.getInt("totalHabitsCount", 0);
+        boolean nightlyEnabled = Boolean.TRUE.equals(call.getBoolean("nightlyEnabled", true));
+        Integer nightlyHour = call.getInt("nightlyHour", 22);
+        Integer nightlyMinute = call.getInt("nightlyMinute", 0);
+        boolean dangerEnabled = Boolean.TRUE.equals(call.getBoolean("dangerEnabled", true));
+        Integer dangerHour = call.getInt("dangerHour", 19);
+        Integer dangerMinute = call.getInt("dangerMinute", 0);
+        Integer dangerMinDays = call.getInt("dangerMinDays", 2);
         JSArray reminders = call.getArray("reminders");
+        JSArray habitStates = call.getArray("habitStates");
         HabitReminderStore.syncFromJs(
             getContext(),
             today,
-            Math.max(0, pendingCount),
-            Math.max(0, totalHabitsCount),
-            reminders
+            pendingCount != null ? Math.max(0, pendingCount) : 0,
+            totalHabitsCount != null ? Math.max(0, totalHabitsCount) : 0,
+            nightlyEnabled,
+            nightlyHour != null ? nightlyHour : 22,
+            nightlyMinute != null ? nightlyMinute : 0,
+            dangerEnabled,
+            dangerHour != null ? dangerHour : 19,
+            dangerMinute != null ? dangerMinute : 0,
+            dangerMinDays != null ? dangerMinDays : 2,
+            reminders,
+            habitStates
         );
         JSObject res = new JSObject();
         res.put("synced", true);

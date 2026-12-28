@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { clampValue } from "@/lib/habit-engine";
+import { clampValue, type HabitRiskLevel } from "@/lib/habit-engine";
 import { signed } from "@/lib/format";
 
 interface TugTrackProps {
@@ -10,6 +10,7 @@ interface TugTrackProps {
   size?: "sm" | "lg";
   showLabels?: boolean;
   pending?: boolean;
+  riskLevel?: HabitRiskLevel;
 }
 
 /**
@@ -24,12 +25,16 @@ export function TugTrack({
   size = "sm",
   showLabels = true,
   pending = false,
+  riskLevel = "none",
 }: TugTrackProps) {
   const v = clampValue(value, goal);
   const pct = ((v + goal) / (2 * goal)) * 100;
   const positive = v > 0;
   const negative = v < 0;
   const lg = size === "lg";
+  const isWarning = riskLevel === "warning";
+  const isDanger = riskLevel === "danger";
+  const isAlert = isWarning || isDanger;
 
   return (
     <div className="w-full">
@@ -78,9 +83,16 @@ export function TugTrack({
 
           {positive && (
             <div
-              className="absolute inset-y-0 rounded-r-full bg-gradient-progress transition-all duration-700 ease-out"
+              className="absolute inset-y-0 overflow-hidden rounded-r-full bg-gradient-progress transition-all duration-700 ease-out"
               style={{ left: "50%", width: `${pct - 50}%` }}
-            />
+            >
+              {isWarning && (
+                <div className="absolute inset-y-0 right-0 w-2/3 bg-gradient-to-l from-midpoint/85 to-transparent" />
+              )}
+              {isDanger && (
+                <div className="absolute inset-y-0 right-0 w-2/3 bg-gradient-to-l from-regress/90 to-transparent" />
+              )}
+            </div>
           )}
           {negative && (
             <div
@@ -111,9 +123,10 @@ export function TugTrack({
             className={cn(
               "absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-background font-mono font-bold transition-all duration-700 ease-out",
               lg ? "h-11 min-w-11 px-1.5 text-sm" : "h-7 min-w-7 px-1 text-[11px]",
-              positive && "bg-progress text-progress-foreground shadow-glow-progress",
-              negative && "bg-regress text-regress-foreground shadow-glow-regress",
-              !positive && !negative && "bg-midpoint text-midpoint-foreground shadow-glow-midpoint",
+              positive && !isAlert && "bg-progress text-progress-foreground shadow-glow-progress",
+              (negative || isDanger) && "bg-regress text-regress-foreground shadow-glow-regress",
+              ((!positive && !negative && !isDanger) || isWarning) &&
+                "bg-midpoint text-midpoint-foreground shadow-glow-midpoint",
               pending && "animate-pulse-ring",
             )}
             style={{ left: `${pct}%` }}

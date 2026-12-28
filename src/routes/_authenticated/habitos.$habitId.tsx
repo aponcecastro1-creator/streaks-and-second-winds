@@ -2,12 +2,11 @@ import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Flame, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { HabitDetailBody } from "@/components/habit/HabitDetailModal";
 import { HabitFormDialog } from "@/components/habit/HabitFormDialog";
-import { PhaseBadge } from "@/components/habit/PhaseBadge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,7 +20,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { formatDay } from "@/lib/format";
-import { computeHabitState } from "@/lib/habit-engine";
+import { computeHabitState, getHabitRiskInfo } from "@/lib/habit-engine";
 import { HabitIcon } from "@/lib/habit-icons";
 import { habitsQueryOptions, useDeleteHabit } from "@/lib/habits-api";
 import { useToday } from "@/lib/use-today";
@@ -106,6 +105,11 @@ function HabitDetail() {
     return null;
   }
 
+  const risk = getHabitRiskInfo(state);
+  const isWarning = risk.level === "warning";
+  const isDanger = risk.level === "danger";
+  const isAlert = isWarning || isDanger;
+
   const onDelete = async () => {
     try {
       await navigate({ to: "/habitos" });
@@ -133,9 +137,10 @@ function HabitDetail() {
           <div
             className={cn(
               "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border sm:h-14 sm:w-14",
-              state.value > 0 && "border-progress/30 bg-progress/10 text-progress",
-              state.value < 0 && "border-regress/30 bg-regress/10 text-regress",
-              state.value === 0 && "border-midpoint/30 bg-midpoint/10 text-midpoint",
+              state.value > 0 && !isAlert && "border-progress/30 bg-progress/10 text-progress",
+              (state.value < 0 || isDanger) && "border-regress/50 bg-regress/15 text-regress",
+              ((state.value === 0 && !isDanger) || isWarning) &&
+                "border-midpoint/50 bg-midpoint/15 text-midpoint",
             )}
           >
             <HabitIcon name={habit.icon} className="h-6 w-6 sm:h-7 sm:w-7" />
@@ -144,9 +149,33 @@ function HabitDetail() {
             <h1 className="text-2xl font-extrabold [overflow-wrap:anywhere] min-[380px]:text-3xl sm:text-4xl">
               {habit.name}
             </h1>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <PhaseBadge phase={state.phase} />
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
               <span>Desde el {formatDay(habit.start_date, "d 'de' MMMM yyyy")}</span>
+              {isDanger ? (
+                <span className="inline-flex items-center gap-1 font-mono font-semibold text-regress">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  {risk.missedStreak} días sin marcar
+                </span>
+              ) : isWarning ? (
+                <span className="inline-flex items-center gap-1 font-mono font-semibold text-midpoint">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />1 día sin marcar
+                </span>
+              ) : (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 font-mono font-semibold",
+                    risk.recoveredToday ? "text-progress" : "text-foreground",
+                  )}
+                >
+                  <Flame
+                    className={cn(
+                      "h-3.5 w-3.5 shrink-0",
+                      risk.recoveredToday ? "text-progress" : "text-midpoint",
+                    )}
+                  />
+                  {state.currentStreak}
+                </span>
+              )}
             </div>
           </div>
         </div>

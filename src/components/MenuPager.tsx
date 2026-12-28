@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   Suspense,
+  startTransition,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -67,23 +68,41 @@ export function MenuPager() {
   const trackRef = useRef<HTMLDivElement>(null);
   const firstPaint = useRef(true);
   const suppressClickUntil = useRef(0);
+  const snappedIndexRef = useRef<MenuIndex | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+  const pendingDragPxRef = useRef<number | null>(null);
 
   const gesture = useRef<{
     startX: number;
     startY: number;
     startTime: number;
+    dragOffset: number;
     lastDx: number;
+    width: number;
     axis: "pending" | "horizontal" | "vertical";
     baseIndex: MenuIndex;
   } | null>(null);
 
+  const cancelPendingFrame = () => {
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    pendingDragPxRef.current = null;
+  };
+
   const snapToIndex = (index: MenuIndex, animate: boolean) => {
     const track = trackRef.current;
     if (!track) return;
-    track.style.transition =
-      animate && !prefersReducedMotion()
-        ? "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)"
-        : "none";
+    snappedIndexRef.current = index;
+    const shouldAnimate = animate && !prefersReducedMotion();
+    if (shouldAnimate) {
+      const width = viewportRef.current?.clientWidth || window.innerWidth;
+      track.style.transition = "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)";
+      track.style.transform = `translate3d(${-index * width}px, 0, 0)`;
+      return;
+    }
+    track.style.transition = "none";
     const offsetPct = index * -(100 / MENU_ROUTES.length);
     track.style.transform = `translate3d(${offsetPct}%, 0, 0)`;
   };
@@ -94,16 +113,23 @@ export function MenuPager() {
       snapToIndex(activeIndex, false);
       return;
     }
+    if (snappedIndexRef.current === activeIndex) {
+      return;
+    }
     snapToIndex(activeIndex, true);
   }, [activeIndex]);
 
   useEffect(() => {
     const onResize = () => snapToIndex(activeIndex, false);
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    return () => {
+      cancelPendingFrame();
+      window.removeEventListener("resize", onResize);
+    };
   }, [activeIndex]);
 
   const onTouchStartCapture = (event: TouchEvent<HTMLDivElement>) => {
+    cancelPendingFrame();
     gesture.current = null;
     const touch = event.touches[0];
     if (
@@ -119,7 +145,9 @@ export function MenuPager() {
       startX: touch.clientX,
       startY: touch.clientY,
       startTime: performance.now(),
+      dragOffset: 0,
       lastDx: 0,
+      width: viewportRef.current?.clientWidth || window.innerWidth,
       axis: "pending",
       baseIndex: activeIndex,
     };
@@ -127,6 +155,7 @@ export function MenuPager() {
 
   const onTouchMoveCapture = (event: TouchEvent<HTMLDivElement>) => {
     if (isHabitDragging()) {
+      cancelPendingFrame();
       gesture.current = null;
       return;
     }
@@ -134,6 +163,7 @@ export function MenuPager() {
     const g = gesture.current;
     const touch = event.touches[0];
     if (!g || !touch || event.touches.length !== 1 || hasOpenDialog()) {
+      cancelPendingFrame();
       gesture.current = null;
       return;
     }
@@ -148,6 +178,11 @@ export function MenuPager() {
       }
       if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
         g.axis = "horizontal";
+        g.dragOffset = dx;
+        g.startTime = performance.now();
+        if (trackRef.current) {
+          trackRef.current.style.transition = "none";
+        }
       } else {
         return;
       }
@@ -155,15 +190,12 @@ export function MenuPager() {
 
     if (g.axis !== "horizontal") return;
 
-    g.lastDx = dx;
-    const viewport = viewportRef.current;
-    const track = trackRef.current;
-    if (!viewport || !track) return;
+    const effectiveDx = dx - g.dragOffset;
+    g.lastDx = effectiveDx;
 
-    const width = viewport.clientWidth || window.innerWidth;
-    const basePx = -g.baseIndex * width;
-    const minPx = -(MENU_ROUTES.length - 1) * width;
-    let nextPx = basePx + dx;
+    const basePx = -g.baseIndex * g.width;
+    const minPx = -(MENU_ROUTES.length - 1) * g.width;
+    let nextPx = basePx + effectiveDx;
 
     if (nextPx > 0) {
       nextPx = nextPx * 0.22;
@@ -171,31 +203,44 @@ export function MenuPager() {
       nextPx = minPx + (nextPx - minPx) * 0.22;
     }
 
-    track.style.transition = "none";
-    track.style.transform = `translate3d(${nextPx}px, 0, 0)`;
+    pendingDragPxRef.current = nextPx;
+    if (rafIdRef.current === null) {
+      rafIdRef.current = requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        const track = trackRef.current;
+        const px = pendingDragPxRef.current;
+        if (track && px !== null) {
+          track.style.transform = `translate3d(${px}px, 0, 0)`;
+        }
+      });
+    }
   };
 
   const finishGesture = () => {
     const g = gesture.current;
     gesture.current = null;
+    cancelPendingFrame();
     if (isHabitDragging() || !g || g.axis !== "horizontal") return;
 
     suppressClickUntil.current = Date.now() + 350;
 
-    const width = viewportRef.current?.clientWidth || window.innerWidth;
     const elapsed = Math.max(1, performance.now() - g.startTime);
     const velocity = g.lastDx / elapsed;
 
     let targetIndex: MenuIndex = g.baseIndex;
-    if (g.baseIndex < 2 && (g.lastDx < -width * 0.28 || velocity < -0.35)) {
+    if (g.baseIndex < 2 && (g.lastDx < -g.width * 0.22 || velocity < -0.28)) {
       targetIndex = (g.baseIndex + 1) as MenuIndex;
-    } else if (g.baseIndex > 0 && (g.lastDx > width * 0.28 || velocity > 0.35)) {
+    } else if (g.baseIndex > 0 && (g.lastDx > g.width * 0.22 || velocity > 0.28)) {
       targetIndex = (g.baseIndex - 1) as MenuIndex;
     }
 
     snapToIndex(targetIndex, true);
     if (targetIndex !== activeIndex) {
-      void navigate({ to: MENU_ROUTES[targetIndex] });
+      requestAnimationFrame(() => {
+        startTransition(() => {
+          void navigate({ to: MENU_ROUTES[targetIndex] });
+        });
+      });
     }
   };
 
@@ -215,18 +260,26 @@ export function MenuPager() {
       onTouchCancelCapture={finishGesture}
       onClickCapture={onClickCapture}
     >
-      <div ref={trackRef} className="flex h-full w-[300%] will-change-transform">
-        <div className="h-full w-1/3 shrink-0 overflow-y-auto overscroll-y-contain">
+      <div
+        ref={trackRef}
+        onTransitionEnd={(event) => {
+          if (event.target !== trackRef.current || event.propertyName !== "transform") return;
+          const idx = snappedIndexRef.current ?? activeIndex;
+          snapToIndex(idx, false);
+        }}
+        className="flex h-full w-[300%] will-change-transform"
+      >
+        <div className="h-full w-1/3 shrink-0 transform-gpu overflow-y-auto overscroll-y-contain [contain:layout_paint]">
           <Suspense fallback={<PagerFallback />}>
             <HabitsView />
           </Suspense>
         </div>
-        <div className="h-full w-1/3 shrink-0 overflow-y-auto overscroll-y-contain">
+        <div className="h-full w-1/3 shrink-0 transform-gpu overflow-y-auto overscroll-y-contain [contain:layout_paint]">
           <Suspense fallback={<PagerFallback />}>
             <TimeView />
           </Suspense>
         </div>
-        <div className="h-full w-1/3 shrink-0 overflow-y-auto overscroll-y-contain">
+        <div className="h-full w-1/3 shrink-0 transform-gpu overflow-y-auto overscroll-y-contain [contain:layout_paint]">
           <Suspense fallback={<PagerFallback />}>
             <BadgesView />
           </Suspense>

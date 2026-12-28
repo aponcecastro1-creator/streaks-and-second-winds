@@ -1,4 +1,15 @@
-import { ArrowLeft, Flame, Pencil, Skull, Target, Trash2, Trophy, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Flame,
+  Pencil,
+  Skull,
+  Target,
+  Trash2,
+  Trophy,
+  XCircle,
+} from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -15,7 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { formatDay, plural, signed } from "@/lib/format";
-import { computeHabitState, type HabitState } from "@/lib/habit-engine";
+import { computeHabitState, getHabitRiskInfo, type HabitState } from "@/lib/habit-engine";
 import { HabitIcon } from "@/lib/habit-icons";
 import { useDeleteHabit, type HabitWithChecks } from "@/lib/habits-api";
 import { useToday } from "@/lib/use-today";
@@ -24,7 +35,6 @@ import { CheckTodayButton } from "./CheckTodayButton";
 import { HabitCalendar } from "./HabitCalendar";
 import { HabitChart } from "./HabitChart";
 import { HabitFormDialog } from "./HabitFormDialog";
-import { PhaseBadge } from "./PhaseBadge";
 import { PhaseLadder } from "./PhaseLadder";
 import { TugTrack } from "./TugTrack";
 
@@ -45,6 +55,8 @@ export function HabitDetailBody({
   minutesLeft,
   chartReady = true,
 }: BodyProps) {
+  const risk = getHabitRiskInfo(state);
+
   return (
     <div className="space-y-6">
       {/* Balance */}
@@ -56,6 +68,7 @@ export function HabitDetailBody({
           counterpartLabel={habit.counterpart_label}
           size="lg"
           pending={!state.checkedToday}
+          riskLevel={risk.level}
         />
         <div className="mt-6 flex flex-col items-center justify-between gap-4 border-t pt-5 sm:flex-row">
           <p className="text-center text-sm text-muted-foreground sm:text-left">
@@ -95,9 +108,9 @@ export function HabitDetailBody({
           tone={state.value > 0 ? "progress" : state.value < 0 ? "regress" : "midpoint"}
         />
         <Stat
-          label="Racha actual"
-          value={plural(state.currentStreak, "día", "días")}
-          icon={<Flame className="h-4 w-4 text-midpoint" />}
+          label="Días marcados"
+          value={String(state.checkedDays)}
+          icon={<CheckCircle2 className="h-4 w-4 text-progress" />}
         />
         <Stat
           label="Mejor racha"
@@ -336,6 +349,11 @@ export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
     return null;
   }
 
+  const risk = getHabitRiskInfo(state);
+  const isWarning = risk.level === "warning";
+  const isDanger = risk.level === "danger";
+  const isAlert = isWarning || isDanger;
+
   const onDelete = async () => {
     try {
       requestClose();
@@ -435,9 +453,10 @@ export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
             <div
               className={cn(
                 "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border sm:h-14 sm:w-14",
-                state.value > 0 && "border-progress/30 bg-progress/10 text-progress",
-                state.value < 0 && "border-regress/30 bg-regress/10 text-regress",
-                state.value === 0 && "border-midpoint/30 bg-midpoint/10 text-midpoint",
+                state.value > 0 && !isAlert && "border-progress/30 bg-progress/10 text-progress",
+                (state.value < 0 || isDanger) && "border-regress/50 bg-regress/15 text-regress",
+                ((state.value === 0 && !isDanger) || isWarning) &&
+                  "border-midpoint/50 bg-midpoint/15 text-midpoint",
               )}
             >
               <HabitIcon name={habit.icon} className="h-6 w-6 sm:h-7 sm:w-7" />
@@ -449,9 +468,33 @@ export function HabitDetailDialog({ habit, open, onOpenChange }: DialogProps) {
               >
                 {habit.name}
               </h1>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <PhaseBadge phase={state.phase} />
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                 <span>Desde el {formatDay(habit.start_date, "d 'de' MMMM yyyy")}</span>
+                {isDanger ? (
+                  <span className="inline-flex items-center gap-1 font-mono font-semibold text-regress">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    {risk.missedStreak} días sin marcar
+                  </span>
+                ) : isWarning ? (
+                  <span className="inline-flex items-center gap-1 font-mono font-semibold text-midpoint">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />1 día sin marcar
+                  </span>
+                ) : (
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 font-mono font-semibold",
+                      risk.recoveredToday ? "text-progress" : "text-foreground",
+                    )}
+                  >
+                    <Flame
+                      className={cn(
+                        "h-3.5 w-3.5 shrink-0",
+                        risk.recoveredToday ? "text-progress" : "text-midpoint",
+                      )}
+                    />
+                    {state.currentStreak}
+                  </span>
+                )}
               </div>
             </div>
           </section>

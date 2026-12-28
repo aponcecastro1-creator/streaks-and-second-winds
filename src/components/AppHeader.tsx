@@ -1,14 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
-import { LogOut } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useBadgeNotifications } from "@/lib/badge-notifications";
 import { applyNeonTheme, clearActiveNeonTheme } from "@/lib/neon-theme";
 import { clearCachedAuthUser } from "@/lib/offline-sync";
 import { InstallAppButton } from "./InstallAppButton";
 import { Logo } from "./Logo";
-import { ThemeSettingsDialog } from "./ThemeSettingsDialog";
+import { SettingsDialog } from "./SettingsDialog";
 
 const navItem =
   "inline-flex min-h-9 shrink-0 touch-manipulation items-center justify-center rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors md:px-3.5 md:text-sm";
@@ -69,17 +67,12 @@ export function AppHeader() {
           <span className="hidden max-w-44 truncate text-xs text-muted-foreground lg:inline">
             {user.email}
           </span>
-          <ThemeSettingsDialog userId={user.id} userMetadata={user.user_metadata} />
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={signOut}
-            aria-label="Cerrar sesión"
-            className="shrink-0 px-2 sm:px-3"
-          >
-            <LogOut />
-            <span className="hidden sm:inline">Salir</span>
-          </Button>
+          <SettingsDialog
+            userId={user.id}
+            userEmail={user.email}
+            userMetadata={user.user_metadata}
+            onSignOut={signOut}
+          />
         </nav>
       </div>
     </header>

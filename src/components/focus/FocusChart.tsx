@@ -327,7 +327,7 @@ export function FocusChart({
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             data={buckets}
-            margin={{ top: 8, right: 6, bottom: 0, left: -14 }}
+            margin={{ top: 8, right: 6, bottom: 0, left: 0 }}
             className="cursor-pointer"
             onClick={(state) => handleSelectBucket(state?.activeTooltipIndex)}
           >
@@ -349,7 +349,7 @@ export function FocusChart({
               }}
               axisLine={false}
               tickLine={false}
-              width={44}
+              width={48}
             />
             <Tooltip
               cursor={{ fill: "var(--muted)", opacity: 0.35 }}

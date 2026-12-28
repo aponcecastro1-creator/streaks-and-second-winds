@@ -208,31 +208,10 @@ export function HabitsView() {
   return (
     <div className="relative flex min-h-full flex-col">
       <main className="mx-auto w-full max-w-5xl flex-1 overflow-x-clip px-4 pb-24 pt-5 sm:px-6 sm:pt-7">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
-            <Scale className="h-5 w-5 shrink-0 text-progress sm:h-6 sm:w-6" />
-            <span className="truncate">Tus hábitos</span>
-          </h1>
-          <HabitTrashDialog
-            trigger={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={trash.length > 0 ? `Papelera (${trash.length})` : "Papelera"}
-                className="shrink-0 gap-1.5"
-              >
-                <Trash2 className="h-4 w-4 text-muted-foreground" />
-                <span>Papelera</span>
-                {trash.length > 0 && (
-                  <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
-                    {trash.length}
-                  </span>
-                )}
-              </Button>
-            }
-          />
-        </div>
+        <h1 className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight sm:text-2xl">
+          <Scale className="h-5 w-5 shrink-0 text-progress sm:h-6 sm:w-6" />
+          <span className="truncate">Tus hábitos</span>
+        </h1>
 
         {Capacitor.isNativePlatform() && !notifAllowed && !notifPromptDismissed && habits.length > 0 && (
           <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-midpoint/40 bg-card/80 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -269,33 +248,25 @@ export function HabitsView() {
         )}
 
         {habits.length > 0 && (
-          <div className="mt-4">
-            <div
-              className={cn(
-                "rounded-2xl border p-4",
-                summary.pending > 0
-                  ? "border-midpoint/40 bg-midpoint/5"
-                  : "border-progress/40 bg-progress/5",
-              )}
-            >
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Clock className="h-4 w-4" /> Quedan {hoursLeft} h {minutesLeft} min
-              </div>
-              <p className="mt-1 text-sm">
-                {summary.pending > 0 ? (
-                  <>
-                    <span className="font-semibold text-midpoint">
-                      {summary.pending} sin marcar.
-                    </span>{" "}
-                    A medianoche retrocederán un día.
-                  </>
-                ) : (
-                  <span className="font-semibold text-progress">
-                    ¡Todo marcado hoy! La balanza está a tu favor.
-                  </span>
-                )}
-              </p>
-            </div>
+          <div
+            className={cn(
+              "mt-3 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs",
+              summary.pending > 0
+                ? "border-midpoint/40 bg-midpoint/5"
+                : "border-progress/40 bg-progress/5",
+            )}
+          >
+            <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-muted-foreground">
+              <Clock className="h-3.5 w-3.5 shrink-0" />
+              {hoursLeft} h {minutesLeft} min
+            </span>
+            {summary.pending > 0 ? (
+              <span className="truncate font-semibold text-midpoint">
+                {summary.pending} sin marcar
+              </span>
+            ) : (
+              <span className="truncate font-semibold text-progress">¡Todo marcado hoy!</span>
+            )}
           </div>
         )}
 
@@ -318,10 +289,31 @@ export function HabitsView() {
                 pending
               />
             </div>
+            {trash.length > 0 && (
+              <div className="mt-6 flex justify-center">
+                <HabitTrashDialog
+                  trigger={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Papelera (${trash.length})`}
+                      className="gap-1.5"
+                    >
+                      <Trash2 className="h-4 w-4 text-muted-foreground" />
+                      <span>Papelera</span>
+                      <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                        {trash.length}
+                      </span>
+                    </Button>
+                  }
+                />
+              </div>
+            )}
           </div>
         ) : (
           <>
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
               <div
                 role="group"
                 aria-label="Filtrar hábitos"
@@ -343,17 +335,39 @@ export function HabitsView() {
                 ))}
               </div>
 
-              <Button
-                type="button"
-                variant={compact ? "secondary" : "outline"}
-                size="sm"
-                onClick={toggleCompact}
-                aria-pressed={compact}
-                aria-label={compact ? "Cambiar a vista normal" : "Cambiar a vista compacta"}
-              >
-                {compact ? <LayoutGrid /> : <List />}
-                {compact ? "Vista normal" : "Vista compacta"}
-              </Button>
+              <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
+                <Button
+                  type="button"
+                  variant={compact ? "secondary" : "outline"}
+                  size="sm"
+                  onClick={toggleCompact}
+                  aria-pressed={compact}
+                  aria-label={compact ? "Cambiar a vista normal" : "Cambiar a vista compacta"}
+                >
+                  {compact ? <LayoutGrid /> : <List />}
+                  {compact ? "Vista normal" : "Vista compacta"}
+                </Button>
+
+                <HabitTrashDialog
+                  trigger={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={trash.length > 0 ? `Papelera (${trash.length})` : "Papelera"}
+                      className="shrink-0 gap-1.5"
+                    >
+                      <Trash2 className="h-4 w-4 text-muted-foreground" />
+                      <span>Papelera</span>
+                      {trash.length > 0 && (
+                        <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                          {trash.length}
+                        </span>
+                      )}
+                    </Button>
+                  }
+                />
+              </div>
             </div>
 
             {visibleHabits.length > 1 && (

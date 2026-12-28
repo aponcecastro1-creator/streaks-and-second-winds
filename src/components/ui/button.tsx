@@ -21,6 +21,10 @@ const buttonVariants = cva(
           "border border-progress/40 bg-progress/10 font-semibold text-progress hover:bg-progress/20 active:scale-[0.97] transition-all",
         "progress-done":
           "bg-progress font-semibold text-progress-foreground shadow-glow-progress hover:brightness-105 active:scale-[0.97] transition-all",
+        "midpoint-alert":
+          "bg-midpoint font-semibold text-midpoint-foreground shadow-glow-midpoint hover:brightness-105 active:scale-[0.97] transition-all",
+        "regress-alert":
+          "bg-regress font-semibold text-regress-foreground shadow-glow-regress hover:brightness-110 active:scale-[0.97] transition-all",
         regress:
           "border border-regress/40 bg-regress/10 font-semibold text-regress hover:bg-regress/20 active:scale-[0.97] transition-all",
         google:

@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat;
 public class HabitReminderReceiver extends BroadcastReceiver {
     public static final String ACTION_HABIT_REMINDER = "com.balance.habitos.ACTION_HABIT_REMINDER";
     public static final String ACTION_NIGHTLY_REMINDER = "com.balance.habitos.ACTION_NIGHTLY_REMINDER";
+    public static final String ACTION_DANGER_REMINDER = "com.balance.habitos.ACTION_DANGER_REMINDER";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -71,6 +72,31 @@ public class HabitReminderReceiver extends BroadcastReceiver {
                 nm.cancel(HabitReminderStore.NIGHTLY_NOTIFICATION_ID);
             }
             HabitReminderStore.scheduleNextNightlyAlert(appContext, true);
+            return;
+        }
+
+        if (ACTION_DANGER_REMINDER.equals(action)) {
+            HabitReminderStore.DangerEvaluation eval = HabitReminderStore.evaluateDangerHabits(appContext);
+            NotificationManager nm = (NotificationManager) appContext.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (eval.count > 0) {
+                String message;
+                if (eval.count == 1 && eval.singleName != null && !eval.singleName.trim().isEmpty()) {
+                    message = "⚠️ " + eval.singleName + " lleva " + eval.singleDays
+                        + " días retrocediendo. Rescátalo hoy.";
+                } else {
+                    message = "⚠️ Tienes " + eval.count + " hábitos retrocediendo "
+                        + eval.minDays + " o más días. Rescátalos hoy para frenar la caída.";
+                }
+                showReminderNotification(
+                    appContext,
+                    HabitReminderStore.DANGER_NOTIFICATION_ID,
+                    "Balance · Hábitos en peligro",
+                    message
+                );
+            } else if (nm != null) {
+                nm.cancel(HabitReminderStore.DANGER_NOTIFICATION_ID);
+            }
+            HabitReminderStore.scheduleNextDangerAlert(appContext, true);
         }
     }
 

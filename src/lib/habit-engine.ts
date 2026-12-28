@@ -47,7 +47,13 @@ export interface TimelinePoint {
 }
 
 export type PhaseKey =
-  "lost" | "fading" | "slipping" | "midpoint" | "building" | "consolidating" | "established";
+  | "lost"
+  | "fading"
+  | "slipping"
+  | "midpoint"
+  | "building"
+  | "consolidating"
+  | "established";
 
 export type PhaseTone = "regress" | "midpoint" | "progress";
 
@@ -236,6 +242,52 @@ export function computeHabitState({
     daysToCounterpartIfAbandoned,
     counterpartDate,
   };
+}
+
+export type HabitRiskLevel = "none" | "warning" | "danger";
+
+export interface HabitRiskInfo {
+  level: HabitRiskLevel;
+  missedStreak: number;
+  recoveredToday: boolean;
+}
+
+/**
+ * Classifies short-term drop risk even while the accumulated balance stays positive:
+ * - 1 consecutive missed day (today unmarked) -> "warning" (amber)
+ * - 2+ consecutive missed days (today unmarked) -> "danger" (coral/red)
+ * - Checking today immediately clears the alert and flags `recoveredToday` if coming off a miss.
+ */
+export function getHabitRiskInfo(state: HabitState): HabitRiskInfo {
+  if (state.checkedToday) {
+    let priorMissed = 0;
+    for (let i = state.points.length - 2; i >= 0; i--) {
+      const p = state.points[i]!;
+      if (p.status === "missed") priorMissed++;
+      else break;
+    }
+    return {
+      level: "none",
+      missedStreak: 0,
+      recoveredToday: priorMissed >= 1,
+    };
+  }
+
+  let missedStreak = 0;
+  for (let i = state.points.length - 1; i >= 0; i--) {
+    const p = state.points[i]!;
+    if (p.status === "pending") continue;
+    if (p.status === "missed") missedStreak++;
+    else break;
+  }
+
+  if (missedStreak >= 2) {
+    return { level: "danger", missedStreak, recoveredToday: false };
+  }
+  if (missedStreak === 1) {
+    return { level: "warning", missedStreak, recoveredToday: false };
+  }
+  return { level: "none", missedStreak: 0, recoveredToday: false };
 }
 
 export interface ProjectionPoint {

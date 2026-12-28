@@ -51,6 +51,12 @@ export interface NativeHabitReminderEntry {
   minute: number;
 }
 
+export interface NativeHabitStateEntry {
+  name: string;
+  checkedToday: boolean;
+  missedStreak: number;
+}
+
 interface FocusAlarmNativePlugin {
   scheduleAlarm(options: {
     triggerAtMs: number;
@@ -85,7 +91,15 @@ interface FocusAlarmNativePlugin {
     today: string;
     pendingCount: number;
     totalHabitsCount: number;
+    nightlyEnabled: boolean;
+    nightlyHour: number;
+    nightlyMinute: number;
+    dangerEnabled: boolean;
+    dangerHour: number;
+    dangerMinute: number;
+    dangerMinDays: number;
     reminders: NativeHabitReminderEntry[];
+    habitStates: NativeHabitStateEntry[];
   }): Promise<{ synced: boolean }>;
   startAlarm(options: {
     triggerAtMs: number;
@@ -513,7 +527,15 @@ export async function syncNativeHabitNotifications(payload: {
   today: string;
   pendingCount: number;
   totalHabitsCount: number;
+  nightlyEnabled: boolean;
+  nightlyHour: number;
+  nightlyMinute: number;
+  dangerEnabled: boolean;
+  dangerHour: number;
+  dangerMinute: number;
+  dangerMinDays: number;
   reminders: NativeHabitReminderEntry[];
+  habitStates: NativeHabitStateEntry[];
 }): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   try {

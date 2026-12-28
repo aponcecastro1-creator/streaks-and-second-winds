@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildBadgeSnapshot, diffBadgeSnapshots } from "./badge-notifications";
+import { buildBadgeCounts, buildBadgeSnapshot, diffBadgeSnapshots } from "./badge-notifications";
 import type { Badge } from "./badges-engine";
 
-const sampleBadges = (spoonTier: "bronze" | "silver" | null, redpillCount: number): Badge[] => [
+const sampleBadges = (
+  spoonTier: "bronze" | "silver" | null,
+  redpillCount: number,
+  glitchCount = 0,
+): Badge[] => [
   {
     kind: "progressive",
     category: "habits",
@@ -25,6 +29,16 @@ const sampleBadges = (spoonTier: "bronze" | "silver" | null, redpillCount: numbe
     criterion: "Marca tu primer hábito",
     tier: "bronze",
     count: redpillCount,
+  },
+  {
+    kind: "epic",
+    category: "habits",
+    id: "glitch",
+    name: "Glitch en la Matrix",
+    lore: "Lore",
+    criterion: "Recupera un hábito negativo",
+    tier: "silver",
+    count: glitchCount,
   },
 ];
 
@@ -57,5 +71,62 @@ describe("badge notifications", () => {
 
     const restored = diffBadgeSnapshots(dropped.nextSnapshot, sampleBadges("bronze", 1));
     expect(restored.notices).toHaveLength(2);
+  });
+
+  it("notifies every time a stackable epic badge increments", () => {
+    const startBadges = sampleBadges("bronze", 1, 0);
+    const initialSnap = buildBadgeSnapshot(startBadges);
+    const initialCounts = buildBadgeCounts(startBadges);
+
+    const first = diffBadgeSnapshots(initialSnap, sampleBadges("bronze", 1, 1), initialCounts);
+    expect(first.notices).toEqual([
+      {
+        id: "glitch",
+        name: "Glitch en la Matrix",
+        tier: "silver",
+        kind: "epic",
+        event: "unlocked",
+      },
+    ]);
+
+    const stacked = diffBadgeSnapshots(
+      first.nextSnapshot,
+      sampleBadges("bronze", 1, 2),
+      first.nextCounts,
+    );
+    expect(stacked.notices).toEqual([
+      {
+        id: "glitch",
+        name: "Glitch en la Matrix",
+        tier: "silver",
+        kind: "epic",
+        event: "stacked",
+        count: 2,
+      },
+    ]);
+
+    const dropped = diffBadgeSnapshots(
+      stacked.nextSnapshot,
+      sampleBadges("bronze", 1, 1),
+      stacked.nextCounts,
+    );
+    expect(dropped.countsChanged).toBe(true);
+    expect(dropped.notices).toHaveLength(0);
+
+    const reStacked = diffBadgeSnapshots(
+      dropped.nextSnapshot,
+      sampleBadges("bronze", 1, 2),
+      dropped.nextCounts,
+    );
+    expect(reStacked.notices).toEqual([
+      {
+        id: "glitch",
+        name: "Glitch en la Matrix",
+        tier: "silver",
+        kind: "epic",
+        event: "stacked",
+        count: 2,
+      },
+    ]);
   });
 });
