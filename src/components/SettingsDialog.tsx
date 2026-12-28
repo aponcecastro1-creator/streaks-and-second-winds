@@ -107,6 +107,7 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
   };
 
   const activeTheme = NEON_THEMES.find((t) => t.id === selectedTheme) ?? NEON_THEMES[0]!;
+
   const remindersSummary = (() => {
     const parts: string[] = [];
     if (prefs.dangerEnabled) parts.push(`Retroceso ${prefs.dangerTime}`);
@@ -134,10 +135,10 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-md gap-4 overflow-y-auto rounded-2xl p-5 sm:p-6">
+      <DialogContent className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-md grid-cols-[minmax(0,1fr)] gap-4 overflow-x-hidden overflow-y-auto rounded-2xl p-4 sm:p-6">
         {view === "menu" && (
           <>
-            <DialogHeader className="pr-8 text-left">
+            <DialogHeader className="min-w-0 pr-8 text-left">
               <DialogTitle className="flex items-center gap-2 font-display text-xl">
                 <Settings className="h-5 w-5 shrink-0 text-progress" />
                 <span>Configuración</span>
@@ -147,11 +148,11 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
               </DialogDescription>
             </DialogHeader>
 
-            <div className="grid gap-2">
+            <div className="grid min-w-0 gap-2">
               <button
                 type="button"
                 onClick={() => setView("reminders")}
-                className="flex w-full cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-2xl border border-border bg-card/60 p-3.5 text-left transition-colors hover:border-foreground/25 hover:bg-card"
+                className="flex w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-2xl border border-border bg-card/60 p-3.5 text-left transition-colors hover:border-foreground/25 hover:bg-card"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-midpoint/35 bg-midpoint/10 text-midpoint">
@@ -170,7 +171,7 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
               <button
                 type="button"
                 onClick={() => setView("appearance")}
-                className="flex w-full cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-2xl border border-border bg-card/60 p-3.5 text-left transition-colors hover:border-foreground/25 hover:bg-card"
+                className="flex w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-2xl border border-border bg-card/60 p-3.5 text-left transition-colors hover:border-foreground/25 hover:bg-card"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span
@@ -208,7 +209,7 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
 
         {view === "reminders" && (
           <>
-            <DialogHeader className="pr-8 text-left">
+            <DialogHeader className="min-w-0 pr-8 text-left">
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
@@ -228,8 +229,8 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
             </DialogHeader>
 
             {Capacitor.isNativePlatform() && !notifAllowed && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-midpoint/45 bg-midpoint/10 p-3">
-                <p className="text-xs text-muted-foreground">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-midpoint/45 bg-midpoint/10 p-3">
+                <p className="min-w-0 flex-1 text-xs text-muted-foreground">
                   Activa las notificaciones para recibir estas alertas en tu teléfono.
                 </p>
                 <Button
@@ -246,11 +247,11 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
               </div>
             )}
 
-            <div className="space-y-3">
+            <div className="min-w-0 space-y-3">
               {/* Advertencia de retroceso (2+ días) */}
-              <div className="space-y-3 rounded-2xl border border-regress/35 bg-card/60 p-3.5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
+              <div className="min-w-0 space-y-3 rounded-2xl border border-regress/35 bg-card/60 p-3.5">
+                <div className="flex min-w-0 items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     <AlertTriangle className="h-4 w-4 shrink-0 text-regress" />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-foreground">
@@ -265,21 +266,22 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
                     checked={prefs.dangerEnabled}
                     onCheckedChange={(checked) => updatePrefs({ dangerEnabled: checked })}
                     aria-label="Activar advertencia de retroceso"
+                    className="shrink-0"
                   />
                 </div>
 
                 {prefs.dangerEnabled && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/60 pt-3">
+                    <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
                       Hora
                       <Input
                         type="time"
                         value={prefs.dangerTime}
                         onChange={(e) => updatePrefs({ dangerTime: e.target.value })}
-                        className="h-8 w-28 font-mono text-xs"
+                        className="h-8 w-[9.25rem] shrink-0 px-2.5 font-mono text-xs"
                       />
                     </label>
-                    <div className="flex items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-1">
                       <span className="mr-1 text-xs text-muted-foreground">Desde</span>
                       {MIN_DAYS_OPTIONS.map((days) => (
                         <button
@@ -287,7 +289,7 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
                           type="button"
                           onClick={() => updatePrefs({ dangerMinDays: days })}
                           className={cn(
-                            "h-7 min-w-7 cursor-pointer touch-manipulation rounded-md border px-1.5 font-mono text-xs font-semibold transition-colors",
+                            "h-7 min-w-7 shrink-0 cursor-pointer touch-manipulation rounded-md border px-1.5 font-mono text-xs font-semibold transition-colors",
                             prefs.dangerMinDays === days
                               ? "border-regress bg-regress/15 text-regress"
                               : "border-border bg-transparent text-muted-foreground hover:text-foreground",
@@ -302,9 +304,9 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
               </div>
 
               {/* Recordatorio nocturno general */}
-              <div className="space-y-3 rounded-2xl border border-midpoint/35 bg-card/60 p-3.5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
+              <div className="min-w-0 space-y-3 rounded-2xl border border-midpoint/35 bg-card/60 p-3.5">
+                <div className="flex min-w-0 items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     <Moon className="h-4 w-4 shrink-0 text-midpoint" />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-foreground">
@@ -319,17 +321,18 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
                     checked={prefs.nightlyEnabled}
                     onCheckedChange={(checked) => updatePrefs({ nightlyEnabled: checked })}
                     aria-label="Activar recordatorio nocturno"
+                    className="shrink-0"
                   />
                 </div>
 
                 {prefs.nightlyEnabled && (
-                  <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
                     <span className="text-xs text-muted-foreground">Hora del aviso</span>
                     <Input
                       type="time"
                       value={prefs.nightlyTime}
                       onChange={(e) => updatePrefs({ nightlyTime: e.target.value })}
-                      className="h-8 w-28 font-mono text-xs"
+                      className="h-8 w-[9.25rem] shrink-0 px-2.5 font-mono text-xs"
                     />
                   </div>
                 )}
@@ -337,11 +340,11 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
 
               {/* Recordatorios individuales por hábito */}
               {habits.length > 0 && (
-                <div className="space-y-2 pt-1">
+                <div className="min-w-0 space-y-2 pt-1">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Por hábito
                   </h3>
-                  <div className="space-y-2">
+                  <div className="min-w-0 space-y-2">
                     {habits.map((habit) => {
                       const setting = habitReminders[habit.id] ?? {
                         enabled: false,
@@ -350,34 +353,39 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
                       return (
                         <div
                           key={habit.id}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card/40 px-3 py-2.5"
+                          className="min-w-0 rounded-xl border border-border bg-card/40 px-3 py-2.5"
                         >
-                          <div className="flex min-w-0 flex-1 items-center gap-2">
-                            <HabitIcon
-                              name={habit.icon}
-                              className="h-4 w-4 shrink-0 text-muted-foreground"
-                            />
-                            <span className="truncate text-sm font-medium">{habit.name}</span>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-2">
-                            {setting.enabled && (
-                              <Input
-                                type="time"
-                                value={setting.time}
-                                onChange={(e) =>
-                                  updateHabitReminder(habit.id, true, e.target.value)
-                                }
-                                className="h-7 w-24 px-1.5 font-mono text-xs"
+                          <div className="flex min-w-0 items-center justify-between gap-2.5">
+                            <div className="flex min-w-0 flex-1 items-center gap-2">
+                              <HabitIcon
+                                name={habit.icon}
+                                className="h-4 w-4 shrink-0 text-muted-foreground"
                               />
-                            )}
+                              <span className="truncate text-sm font-medium">{habit.name}</span>
+                            </div>
                             <Switch
                               checked={setting.enabled}
                               onCheckedChange={(checked) =>
                                 updateHabitReminder(habit.id, checked, setting.time)
                               }
                               aria-label={`Recordatorio para ${habit.name}`}
+                              className="shrink-0"
                             />
                           </div>
+
+                          {setting.enabled && (
+                            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/50 pt-2">
+                              <span className="text-xs text-muted-foreground">Recordar a las</span>
+                              <Input
+                                type="time"
+                                value={setting.time}
+                                onChange={(e) =>
+                                  updateHabitReminder(habit.id, true, e.target.value)
+                                }
+                                className="h-8 w-[9.25rem] shrink-0 px-2.5 font-mono text-xs"
+                              />
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -390,7 +398,7 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
 
         {view === "appearance" && (
           <>
-            <DialogHeader className="pr-8 text-left">
+            <DialogHeader className="min-w-0 pr-8 text-left">
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
@@ -412,7 +420,7 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
               </DialogDescription>
             </DialogHeader>
 
-            <div className="grid gap-2.5" role="radiogroup" aria-label="Color neón principal">
+            <div className="grid min-w-0 gap-2.5" role="radiogroup" aria-label="Color neón principal">
               {NEON_THEMES.map((option) => {
                 const active = selectedTheme === option.id;
                 return (
@@ -423,7 +431,7 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
                     aria-checked={active}
                     onClick={() => selectTheme(option.id)}
                     className={cn(
-                      "flex min-h-[62px] w-full cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition-all active:scale-[0.99]",
+                      "flex min-h-[62px] w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition-all active:scale-[0.99]",
                       active
                         ? "border-progress/70 bg-progress/10 shadow-sm"
                         : "border-border bg-card/60 hover:border-foreground/25 hover:bg-card",
