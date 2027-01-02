@@ -63,7 +63,10 @@ export function HabitCard({
           type="button"
           onClick={openDetail}
           aria-label={`Ver evolución de ${habit.name}`}
-          className="flex min-w-0 flex-1 cursor-pointer touch-manipulation items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className={cn(
+            "flex min-w-0 flex-1 cursor-pointer touch-manipulation items-center rounded-lg text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+            compact ? "gap-2.5" : "gap-3",
+          )}
         >
           <div
             className={cn(
@@ -92,58 +95,60 @@ export function HabitCard({
             </h3>
 
             {compact && (
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
-                <span>
-                  <span
-                    className={cn(
-                      "font-semibold",
-                      state.value > 0 && !isAlert && "text-progress",
-                      (state.value < 0 || isDanger) && "text-regress",
-                      ((state.value === 0 && !isDanger) || isWarning) && "text-midpoint",
-                    )}
-                  >
-                    {signed(state.value)}
-                  </span>{" "}
-                  / {state.goal}
-                </span>
-                <span aria-hidden="true">·</span>
-                {isDanger ? (
-                  <span
-                    className="inline-flex items-center gap-0.5 font-semibold text-regress"
-                    aria-label={`${risk.missedStreak} días sin marcar`}
-                  >
-                    <AlertTriangle className="h-3 w-3 shrink-0" />
-                    {risk.missedStreak}d
-                  </span>
-                ) : isWarning ? (
-                  <span
-                    className="inline-flex items-center gap-0.5 font-semibold text-midpoint"
-                    aria-label="1 día sin marcar"
-                  >
-                    <AlertTriangle className="h-3 w-3 shrink-0" />
-                    1d
-                  </span>
-                ) : (
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-0.5 font-semibold",
-                      risk.recoveredToday ? "text-progress" : "text-foreground",
-                    )}
-                    aria-label={`Racha de ${state.currentStreak} días`}
-                  >
-                    <Flame
+              <div className="mt-0.5 flex flex-nowrap items-center justify-between gap-1.5 text-[11px] tabular-nums text-muted-foreground">
+                <div className="flex min-w-0 items-center gap-1 whitespace-nowrap">
+                  <span>
+                    <span
                       className={cn(
-                        "h-3 w-3 shrink-0",
-                        risk.recoveredToday ? "text-progress" : "text-midpoint",
+                        "font-semibold",
+                        state.value > 0 && !isAlert && "text-progress",
+                        (state.value < 0 || isDanger) && "text-regress",
+                        ((state.value === 0 && !isDanger) || isWarning) && "text-midpoint",
                       )}
-                    />
-                    {state.currentStreak}
+                    >
+                      {signed(state.value)}
+                    </span>{" "}
+                    / {state.goal}
                   </span>
-                )}
-                <span aria-hidden="true">·</span>
+                  <span aria-hidden="true">·</span>
+                  {isDanger ? (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-regress"
+                      aria-label={`${risk.missedStreak} días sin marcar`}
+                    >
+                      <AlertTriangle className="h-3 w-3 shrink-0" />
+                      {risk.missedStreak}d
+                    </span>
+                  ) : isWarning ? (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-midpoint"
+                      aria-label="1 día sin marcar"
+                    >
+                      <AlertTriangle className="h-3 w-3 shrink-0" />
+                      1d
+                    </span>
+                  ) : (
+                    <span
+                      className={cn(
+                        "inline-flex shrink-0 items-center gap-0.5 font-semibold",
+                        risk.recoveredToday ? "text-progress" : "text-foreground",
+                      )}
+                      aria-label={`Racha de ${state.currentStreak} días`}
+                    >
+                      <Flame
+                        className={cn(
+                          "h-3 w-3 shrink-0",
+                          risk.recoveredToday ? "text-progress" : "text-midpoint",
+                        )}
+                      />
+                      {state.currentStreak}
+                    </span>
+                  )}
+                </div>
+
                 <span
                   className={cn(
-                    "inline-flex items-center rounded-full border px-1.5 py-0 font-sans text-[10px] font-medium leading-tight",
+                    "inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-none",
                     priorityMeta.badgeClass,
                   )}
                 >
@@ -195,43 +200,45 @@ export function HabitCard({
 
           <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3 text-sm">
             <div className="flex min-w-0 items-center gap-2.5 text-muted-foreground">
-              {isDanger ? (
-                <span
-                  className="inline-flex items-center gap-1 font-mono font-semibold text-regress"
-                  title={`${risk.missedStreak} días seguidos sin marcar`}
-                >
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>{risk.missedStreak} días</span>
-                </span>
-              ) : isWarning ? (
-                <span
-                  className="inline-flex items-center gap-1 font-mono font-semibold text-midpoint"
-                  title="1 día sin marcar"
-                >
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>1 día</span>
-                </span>
-              ) : (
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 font-mono font-semibold",
-                    risk.recoveredToday ? "text-progress" : "text-foreground",
-                  )}
-                  title={
-                    risk.recoveredToday
-                      ? `Hábito retomado · racha de ${state.currentStreak}`
-                      : `Racha actual: ${state.currentStreak}`
-                  }
-                >
-                  <Flame
+              <div className="flex min-w-[4.75rem] shrink-0 items-center">
+                {isDanger ? (
+                  <span
+                    className="inline-flex items-center gap-1 font-mono font-semibold text-regress"
+                    title={`${risk.missedStreak} días seguidos sin marcar`}
+                  >
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <span>{risk.missedStreak} días</span>
+                  </span>
+                ) : isWarning ? (
+                  <span
+                    className="inline-flex items-center gap-1 font-mono font-semibold text-midpoint"
+                    title="1 día sin marcar"
+                  >
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <span>1 día</span>
+                  </span>
+                ) : (
+                  <span
                     className={cn(
-                      "h-4 w-4 shrink-0",
-                      risk.recoveredToday ? "text-progress" : "text-midpoint",
+                      "inline-flex items-center gap-1 font-mono font-semibold",
+                      risk.recoveredToday ? "text-progress" : "text-foreground",
                     )}
-                  />
-                  <span>{state.currentStreak}</span>
-                </span>
-              )}
+                    title={
+                      risk.recoveredToday
+                        ? `Hábito retomado · racha de ${state.currentStreak}`
+                        : `Racha actual: ${state.currentStreak}`
+                    }
+                  >
+                    <Flame
+                      className={cn(
+                        "h-4 w-4 shrink-0",
+                        risk.recoveredToday ? "text-progress" : "text-midpoint",
+                      )}
+                    />
+                    <span>{state.currentStreak}</span>
+                  </span>
+                )}
+              </div>
 
               <span
                 className={cn(
