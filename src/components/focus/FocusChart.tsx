@@ -1,4 +1,4 @@
-import { Sparkles, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Sparkles, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
   Bar,
@@ -18,7 +18,7 @@ import { HabitIcon } from "@/lib/habit-icons";
 import type { HabitWithChecks } from "@/lib/habits-api";
 import { cn } from "@/lib/utils";
 
-type FocusRange = "day" | "week" | "month" | "year";
+type FocusRange = "day" | "week" | "month" | "year" | "all";
 
 interface ChartBucket {
   label: string;
@@ -35,6 +35,7 @@ const RANGES: { key: FocusRange; label: string }[] = [
   { key: "week", label: "Semana" },
   { key: "month", label: "Mes" },
   { key: "year", label: "Año" },
+  { key: "all", label: "Todo" },
 ];
 
 const WEEK_DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -62,20 +63,32 @@ function formatAxisDuration(minutes: number): string {
   return `${Math.round(minutes)}m`;
 }
 
-function periodSummaryTitle(range: FocusRange, today: string): string {
-  const [ty = 1970, tm = 1, td = 1] = today.split("-").map(Number);
-  const d = new Date(ty, tm - 1, td);
+function formatMonthLabel(year: number, monthIndex: number): string {
+  return new Date(year, monthIndex, 1).toLocaleDateString("es-MX", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function periodSummaryTitle(
+  range: FocusRange,
+  selectedMonthYear: number,
+  selectedMonthIndex: number,
+  selectedYear: number,
+  minYear: number,
+  maxYear: number,
+): string {
   if (range === "day") return "Hoy";
   if (range === "week") return "Esta semana";
-  if (range === "month") {
-    return d.toLocaleDateString("es-MX", { month: "long", year: "numeric" });
-  }
-  return `Año ${ty}`;
+  if (range === "month") return formatMonthLabel(selectedMonthYear, selectedMonthIndex);
+  if (range === "year") return `Año ${selectedYear}`;
+  return minYear === maxYear ? `Historial (${minYear})` : `Historial (${minYear} – ${maxYear})`;
 }
 
 function tapHintForRange(range: FocusRange): string {
   if (range === "day") return "Toca una barra para ver el resumen de esa hora";
   if (range === "year") return "Toca un mes en la gráfica para ver su desglose";
+  if (range === "all") return "Toca un año en la gráfica para ver su desglose";
   return "Toca un día en la gráfica para ver su desglose";
 }
 
@@ -88,14 +101,42 @@ export function FocusChart({
   habits: HabitWithChecks[];
   today: string;
 }) {
+  const [ty = 1970, tm = 1, td = 1] = today.split("-").map(Number);
+  const currentMonthKey = ty * 12 + (tm - 1);
+
   const [range, setRange] = useState<FocusRange>("day");
+  const [selectedMonthKey, setSelectedMonthKey] = useState<number>(currentMonthKey);
+  const [selectedYear, setSelectedYear] = useState<number>(ty);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const lastTapRef = useRef<{ index: number; at: number }>({ index: -1, at: 0 });
 
   const habitsById = useMemo(() => new Map(habits.map((h) => [h.id, h] as const)), [habits]);
 
+  const { minYear, maxYear, minMonthKey, maxMonthKey } = useMemo(() => {
+    let earliestYear = ty;
+    let earliestMonthKey = currentMonthKey;
+    for (const s of sessions) {
+      const d = new Date(s.completed_at);
+      if (Number.isNaN(d.getTime())) continue;
+      const y = d.getFullYear();
+      const mk = y * 12 + d.getMonth();
+      if (y < earliestYear) earliestYear = y;
+      if (mk < earliestMonthKey) earliestMonthKey = mk;
+    }
+    return {
+      minYear: earliestYear,
+      maxYear: ty,
+      minMonthKey: earliestMonthKey,
+      maxMonthKey: currentMonthKey,
+    };
+  }, [sessions, ty, currentMonthKey]);
+
+  const activeMonthKey = Math.max(minMonthKey, Math.min(maxMonthKey, selectedMonthKey));
+  const activeMonthYear = Math.floor(activeMonthKey / 12);
+  const activeMonthIndex = activeMonthKey % 12;
+  const activeYear = Math.max(minYear, Math.min(maxYear, selectedYear));
+
   const { buckets, periodSessions, totalSeconds, totalCount } = useMemo(() => {
-    const [ty = 1970, tm = 1, td = 1] = today.split("-").map(Number);
     const todayDate = new Date(ty, tm - 1, td);
     const currentHour = new Date().getHours();
 
@@ -183,20 +224,22 @@ export function FocusChart({
     }
 
     if (range === "month") {
-      const daysInMonth = new Date(ty, tm, 0).getDate();
+      const isCurrentMonth = activeMonthYear === ty && activeMonthIndex === tm - 1;
+      const daysInMonth = new Date(activeMonthYear, activeMonthIndex + 1, 0).getDate();
       const list: ChartBucket[] = Array.from({ length: daysInMonth }, (_, i) => {
         const dayNum = i + 1;
-        const d = new Date(ty, tm - 1, dayNum);
+        const d = new Date(activeMonthYear, activeMonthIndex, dayNum);
         return {
           label: String(dayNum),
           tooltipTitle: d.toLocaleDateString("es-MX", {
             day: "numeric",
             month: "long",
+            year: "numeric",
           }),
           minutes: 0,
           seconds: 0,
           count: 0,
-          isCurrent: dayNum === td,
+          isCurrent: isCurrentMonth && dayNum === td,
           sessions: [],
         };
       });
@@ -204,7 +247,7 @@ export function FocusChart({
       const matched: FocusSessionRow[] = [];
       for (const s of sessions) {
         const d = new Date(s.completed_at);
-        if (d.getFullYear() !== ty || d.getMonth() !== tm - 1) continue;
+        if (d.getFullYear() !== activeMonthYear || d.getMonth() !== activeMonthIndex) continue;
         matched.push(s);
         const idx = d.getDate() - 1;
         if (list[idx]) {
@@ -225,16 +268,56 @@ export function FocusChart({
       return { buckets: list, periodSessions: matched, totalSeconds: sumSec, totalCount: sumCount };
     }
 
-    // year
-    const list: ChartBucket[] = MONTHS_SHORT.map((name, idx) => {
-      const monthDate = new Date(ty, idx, 1);
+    if (range === "year") {
+      const isCurrentYear = activeYear === ty;
+      const list: ChartBucket[] = MONTHS_SHORT.map((name, idx) => {
+        const monthDate = new Date(activeYear, idx, 1);
+        return {
+          label: name,
+          tooltipTitle: monthDate.toLocaleDateString("es-MX", { month: "long", year: "numeric" }),
+          minutes: 0,
+          seconds: 0,
+          count: 0,
+          isCurrent: isCurrentYear && idx === tm - 1,
+          sessions: [],
+        };
+      });
+
+      const matched: FocusSessionRow[] = [];
+      for (const s of sessions) {
+        const d = new Date(s.completed_at);
+        if (d.getFullYear() !== activeYear) continue;
+        matched.push(s);
+        const idx = d.getMonth();
+        if (list[idx]) {
+          list[idx]!.seconds += s.duration_seconds;
+          list[idx]!.count += 1;
+          list[idx]!.sessions.push(s);
+        }
+      }
+
+      let sumSec = 0;
+      let sumCount = 0;
+      for (const b of list) {
+        b.minutes = Math.round((b.seconds / 60) * 10) / 10;
+        sumSec += b.seconds;
+        sumCount += b.count;
+      }
+
+      return { buckets: list, periodSessions: matched, totalSeconds: sumSec, totalCount: sumCount };
+    }
+
+    // all (grouped by year)
+    const yearsCount = Math.max(1, maxYear - minYear + 1);
+    const list: ChartBucket[] = Array.from({ length: yearsCount }, (_, i) => {
+      const y = minYear + i;
       return {
-        label: name,
-        tooltipTitle: monthDate.toLocaleDateString("es-MX", { month: "long", year: "numeric" }),
+        label: String(y),
+        tooltipTitle: `Año ${y}`,
         minutes: 0,
         seconds: 0,
         count: 0,
-        isCurrent: idx === tm - 1,
+        isCurrent: y === ty,
         sessions: [],
       };
     });
@@ -242,10 +325,10 @@ export function FocusChart({
     const matched: FocusSessionRow[] = [];
     for (const s of sessions) {
       const d = new Date(s.completed_at);
-      if (d.getFullYear() !== ty) continue;
-      matched.push(s);
-      const idx = d.getMonth();
+      if (Number.isNaN(d.getTime())) continue;
+      const idx = d.getFullYear() - minYear;
       if (list[idx]) {
+        matched.push(s);
         list[idx]!.seconds += s.duration_seconds;
         list[idx]!.count += 1;
         list[idx]!.sessions.push(s);
@@ -261,7 +344,7 @@ export function FocusChart({
     }
 
     return { buckets: list, periodSessions: matched, totalSeconds: sumSec, totalCount: sumCount };
-  }, [range, sessions, today]);
+  }, [range, sessions, today, ty, tm, td, activeMonthYear, activeMonthIndex, activeYear, minYear, maxYear]);
 
   const activeBucket =
     selectedIndex !== null && buckets[selectedIndex] ? buckets[selectedIndex]! : null;
@@ -311,7 +394,7 @@ export function FocusChart({
               type="button"
               onClick={() => handleRangeChange(item.key)}
               className={cn(
-                "flex-1 touch-manipulation rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:flex-initial",
+                "flex-1 touch-manipulation whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors sm:flex-initial sm:px-3",
                 range === item.key
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
@@ -322,6 +405,48 @@ export function FocusChart({
           ))}
         </div>
       </div>
+
+      {(range === "month" || range === "year") && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/30 px-2 py-1.5">
+          <button
+            type="button"
+            disabled={range === "month" ? activeMonthKey <= minMonthKey : activeYear <= minYear}
+            onClick={() => {
+              setSelectedIndex(null);
+              if (range === "month") {
+                setSelectedMonthKey(Math.max(minMonthKey, activeMonthKey - 1));
+              } else {
+                setSelectedYear(Math.max(minYear, activeYear - 1));
+              }
+            }}
+            aria-label={range === "month" ? "Mes anterior" : "Año anterior"}
+            className="flex h-7 w-7 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+
+          <span className="truncate text-xs font-semibold capitalize text-foreground">
+            {range === "month" ? formatMonthLabel(activeMonthYear, activeMonthIndex) : activeYear}
+          </span>
+
+          <button
+            type="button"
+            disabled={range === "month" ? activeMonthKey >= maxMonthKey : activeYear >= maxYear}
+            onClick={() => {
+              setSelectedIndex(null);
+              if (range === "month") {
+                setSelectedMonthKey(Math.min(maxMonthKey, activeMonthKey + 1));
+              } else {
+                setSelectedYear(Math.min(maxYear, activeYear + 1));
+              }
+            }}
+            aria-label={range === "month" ? "Mes siguiente" : "Año siguiente"}
+            className="flex h-7 w-7 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       <div className="mt-5 h-56 w-full sm:h-64" data-no-swipe>
         <ResponsiveContainer width="100%" height="100%">
@@ -418,7 +543,14 @@ export function FocusChart({
             <h3 className="truncate text-sm font-bold capitalize text-foreground">
               {activeBucket
                 ? `Resumen · ${activeBucket.tooltipTitle}`
-                : `Resumen · ${periodSummaryTitle(range, today)}`}
+                : `Resumen · ${periodSummaryTitle(
+                    range,
+                    activeMonthYear,
+                    activeMonthIndex,
+                    activeYear,
+                    minYear,
+                    maxYear,
+                  )}`}
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {activeBucket

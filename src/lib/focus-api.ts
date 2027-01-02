@@ -45,15 +45,20 @@ export const focusSessionsQueryOptions = () =>
         if (userId && hasPendingOfflineOperations(userId)) {
           return readOfflineFocusSessions(userId);
         }
-        const yearStartIso = new Date(new Date().getFullYear(), 0, 1).toISOString();
-        const { data, error } = await supabase
-          .from("focus_sessions")
-          .select("*")
-          .gte("completed_at", yearStartIso)
-          .order("completed_at", { ascending: false })
-          .limit(2000);
-        if (error) throw error;
-        const rows = (data ?? []) as FocusSessionRow[];
+        const PAGE_SIZE = 1000;
+        const rows: FocusSessionRow[] = [];
+        for (let from = 0; ; from += PAGE_SIZE) {
+          const { data, error } = await supabase
+            .from("focus_sessions")
+            .select("*")
+            .order("completed_at", { ascending: false })
+            .order("id", { ascending: false })
+            .range(from, from + PAGE_SIZE - 1);
+          if (error) throw error;
+          const batch = (data ?? []) as FocusSessionRow[];
+          rows.push(...batch);
+          if (batch.length < PAGE_SIZE) break;
+        }
         if (userId) saveOfflineFocusSessions(userId, rows);
         return rows;
       } catch (error) {
