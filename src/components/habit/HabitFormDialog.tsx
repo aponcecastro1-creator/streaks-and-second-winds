@@ -23,6 +23,12 @@ import {
 } from "@/lib/habit-defaults";
 import { HABIT_ICONS } from "@/lib/habit-icons";
 import {
+  DEFAULT_HABIT_PRIORITY,
+  HABIT_PRIORITIES,
+  getHabitPriorityMeta,
+  normalizeHabitPriority,
+} from "@/lib/habit-priority";
+import {
   DEFAULT_REMINDER_TIME,
   isNotificationPermissionGranted,
   readHabitReminder,
@@ -46,6 +52,7 @@ const EMPTY: HabitFormValues = {
   goal_days: DEFAULT_GOAL_DAYS,
   icon: "music",
   consequences: "",
+  priority: DEFAULT_HABIT_PRIORITY,
 };
 
 interface Props {
@@ -77,6 +84,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
             goal_days: habit.goal_days,
             icon: habit.icon,
             consequences: habit.consequences ?? "",
+            priority: normalizeHabitPriority(habit.priority),
           }
         : EMPTY,
     );
@@ -117,6 +125,7 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
       goal_days: Math.round(values.goal_days),
       icon: values.icon,
       consequences: values.consequences?.trim().slice(0, 1000) || null,
+      priority: normalizeHabitPriority(values.priority),
     };
 
     if (!clean.name || !clean.identity_label || !clean.counterpart_label) {
@@ -183,6 +192,39 @@ export function HabitFormDialog({ trigger, habit, onCreated }: Props) {
               onChange={(e) => set("name", e.target.value)}
               maxLength={80}
             />
+          </div>
+
+          <div className="min-w-0 space-y-2">
+            <Label>Prioridad</Label>
+            <div
+              role="radiogroup"
+              aria-label="Prioridad del hábito"
+              className="grid grid-cols-3 gap-1.5"
+            >
+              {HABIT_PRIORITIES.map((option) => {
+                const active = values.priority === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => set("priority", option.id)}
+                    className={cn(
+                      "min-w-0 cursor-pointer touch-manipulation rounded-full border px-2 py-2 text-center text-xs font-semibold transition-colors sm:text-sm",
+                      active
+                        ? option.activeClass
+                        : "border-border bg-card/50 text-muted-foreground hover:border-foreground/25 hover:text-foreground",
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {getHabitPriorityMeta(values.priority).description}
+            </p>
           </div>
 
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">

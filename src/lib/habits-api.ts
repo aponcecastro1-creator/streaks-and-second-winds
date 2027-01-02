@@ -3,6 +3,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { localToday } from "./habit-engine";
+import { normalizeHabitPriority, type HabitPriority } from "./habit-priority";
 import {
   clearHabitTrash,
   pushHabitToTrash,
@@ -36,6 +37,7 @@ export interface HabitFormValues {
   goal_days: number;
   icon: string;
   consequences: string | null;
+  priority: HabitPriority;
 }
 
 export const habitsQueryOptions = () =>
@@ -63,7 +65,10 @@ export const habitsQueryOptions = () =>
           .select("*, habit_checks(check_date)")
           .order("created_at", { ascending: true });
         if (error) throw error;
-        const rows = (data ?? []) as HabitWithChecks[];
+        const rows = ((data ?? []) as HabitWithChecks[]).map((row) => ({
+          ...row,
+          priority: normalizeHabitPriority(row.priority),
+        }));
         if (userId) saveOfflineHabits(userId, rows);
         return rows;
       } catch (error) {
@@ -189,6 +194,82 @@ export function useUpdateHabit() {
   });
 }
 
+export function useUpdateHabitPriority() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      habit,
+      priority,
+    }: {
+      habit: HabitWithChecks;
+      priority: HabitPriority;
+    }) => {
+      const nextPriority = normalizeHabitPriority(priority);
+      const userId = await getCurrentUserId();
+      const fullValues: HabitFormValues = {
+        name: habit.name,
+        identity_label: habit.identity_label,
+        counterpart_label: habit.counterpart_label,
+        goal_days: habit.goal_days,
+        icon: habit.icon,
+        consequences: habit.consequences,
+        priority: nextPriority,
+      };
+
+      const runOffline = () => {
+        if (!userId) throw new Error("Sin sesión local");
+        updateHabitOffline(userId, habit.id, fullValues);
+        qc.setQueryData<HabitWithChecks[]>(["habits"], (old) =>
+          old?.map((h) => (h.id === habit.id ? { ...h, priority: nextPriority } : h)),
+        );
+      };
+
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        runOffline();
+        return nextPriority;
+      }
+
+      try {
+        const { error } = await supabase
+          .from("habits")
+          .update({ priority: nextPriority })
+          .eq("id", habit.id);
+        if (error) throw error;
+        if (userId) {
+          const next = qc.getQueryData<HabitWithChecks[]>(["habits"]);
+          if (next) saveOfflineHabits(userId, next);
+        }
+        return nextPriority;
+      } catch (error) {
+        if (userId && isOfflineOrNetworkError(error)) {
+          runOffline();
+          return nextPriority;
+        }
+        throw error;
+      }
+    },
+    onMutate: async ({ habit, priority }) => {
+      const nextPriority = normalizeHabitPriority(priority);
+      await qc.cancelQueries({ queryKey: ["habits"] });
+      const previous = qc.getQueryData<HabitWithChecks[]>(["habits"]);
+      qc.setQueryData<HabitWithChecks[]>(["habits"], (old) =>
+        old?.map((h) => (h.id === habit.id ? { ...h, priority: nextPriority } : h)),
+      );
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) {
+        qc.setQueryData(["habits"], context.previous);
+      }
+    },
+    onSettled: () => {
+      if (typeof navigator === "undefined" || navigator.onLine) {
+        void qc.invalidateQueries({ queryKey: ["habits"] });
+      }
+    },
+  });
+}
+
 export function useDeleteHabit() {
   const qc = useQueryClient();
   return useMutation({
@@ -281,6 +362,7 @@ export function useRestoreHabit() {
             goal_days: entry.habit.goal_days,
             icon: entry.habit.icon,
             consequences: entry.habit.consequences,
+            priority: normalizeHabitPriority(entry.habit.priority),
             start_date: entry.habit.start_date,
             created_at: entry.habit.created_at,
           })

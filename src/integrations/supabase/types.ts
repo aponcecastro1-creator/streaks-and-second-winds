@@ -88,6 +88,7 @@ export type Database = {
           id: string;
           identity_label: string;
           name: string;
+          priority: string;
           start_date: string;
           user_id: string;
         };
@@ -101,6 +102,7 @@ export type Database = {
           id?: string;
           identity_label: string;
           name: string;
+          priority?: string;
           start_date?: string;
           user_id?: string;
         };
@@ -113,6 +115,7 @@ export type Database = {
           id?: string;
           identity_label: string;
           name?: string;
+          priority?: string;
           start_date?: string;
           user_id?: string;
         };

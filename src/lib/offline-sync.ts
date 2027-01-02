@@ -5,6 +5,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { normalizeHabitPriority } from "./habit-priority";
 import type { HabitFormValues, HabitWithChecks } from "./habits-api";
 import { readHabitTrash } from "./habit-trash";
 
@@ -218,7 +219,10 @@ export function hasOfflineFocusCache(userId: string): boolean {
 }
 
 export function readOfflineHabits(userId: string): HabitWithChecks[] {
-  return readJson<HabitWithChecks[]>(`${CACHE_PREFIX}${userId}`, []);
+  return readJson<HabitWithChecks[]>(`${CACHE_PREFIX}${userId}`, []).map((habit) => ({
+    ...habit,
+    priority: normalizeHabitPriority(habit.priority),
+  }));
 }
 
 export function saveOfflineHabits(userId: string, habits: HabitWithChecks[]): void {
@@ -285,6 +289,7 @@ export function createHabitOffline(
     goal_days: values.goal_days,
     icon: values.icon,
     consequences: values.consequences,
+    priority: normalizeHabitPriority(values.priority),
     start_date: startDate,
     created_at: createdAt,
     habit_checks: [],
@@ -319,6 +324,7 @@ export function restoreHabitOffline(userId: string, source: HabitWithChecks): Ha
     goal_days: source.goal_days,
     icon: source.icon,
     consequences: source.consequences,
+    priority: normalizeHabitPriority(source.priority),
   };
   const restored: HabitWithChecks = {
     id: localId,

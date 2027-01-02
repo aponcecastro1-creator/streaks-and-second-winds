@@ -1,6 +1,7 @@
 import { AlertTriangle, ArrowRight, Crown, Flame } from "lucide-react";
 import { getHabitRiskInfo, type HabitState } from "@/lib/habit-engine";
 import { HabitIcon } from "@/lib/habit-icons";
+import { getHabitPriorityMeta } from "@/lib/habit-priority";
 import type { HabitWithChecks } from "@/lib/habits-api";
 import { signed } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,7 @@ export function HabitCard({
   const isWarning = risk.level === "warning";
   const isDanger = risk.level === "danger";
   const isAlert = isWarning || isDanger;
+  const priorityMeta = getHabitPriorityMeta(habit.priority);
   const openDetail = () => onOpenDetail?.(habit.id);
 
   return (
@@ -90,7 +92,7 @@ export function HabitCard({
             </h3>
 
             {compact && (
-              <div className="mt-0.5 flex items-center gap-1.5 truncate font-mono text-[11px] text-muted-foreground">
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[11px] text-muted-foreground">
                 <span>
                   <span
                     className={cn(
@@ -138,6 +140,15 @@ export function HabitCard({
                     {state.currentStreak}
                   </span>
                 )}
+                <span aria-hidden="true">·</span>
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full border px-1.5 py-0 font-sans text-[10px] font-medium leading-tight",
+                    priorityMeta.badgeClass,
+                  )}
+                >
+                  {priorityMeta.label}
+                </span>
               </div>
             )}
           </div>
@@ -183,7 +194,7 @@ export function HabitCard({
           </div>
 
           <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3 text-sm">
-            <div className="flex min-w-0 items-center gap-3.5 text-muted-foreground">
+            <div className="flex min-w-0 items-center gap-2.5 text-muted-foreground">
               {isDanger ? (
                 <span
                   className="inline-flex items-center gap-1 font-mono font-semibold text-regress"
@@ -222,7 +233,14 @@ export function HabitCard({
                 </span>
               )}
 
-              
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide",
+                  priorityMeta.badgeClass,
+                )}
+              >
+                {priorityMeta.label}
+              </span>
             </div>
 
             <button

@@ -9,27 +9,30 @@ import {
 } from "./habit-list";
 
 describe("habit list ordering", () => {
-  const habitsByPhase = [
-    { id: "summit", established: true },
-    { id: "building", established: false },
-    { id: "regressing", established: false },
+  const habitsByPriority = [
+    { id: "sleep", priority: "vital" },
+    { id: "meditate", priority: "enfoque" },
+    { id: "legacy", priority: undefined },
+    { id: "english", priority: "crecimiento" },
   ];
 
   it("shows every habit in the all filter", () => {
-    expect(filterHabits(habitsByPhase, "all", (h) => h.established)).toEqual(habitsByPhase);
+    expect(filterHabits(habitsByPriority, "all", (h) => h.priority)).toEqual(habitsByPriority);
   });
 
-  it("shows only current best-self habits in the established filter", () => {
+  it("filters by vital and crecimiento priorities", () => {
     expect(
-      filterHabits(habitsByPhase, "established", (h) => h.established).map((h) => h.id),
-    ).toEqual(["summit"]);
+      filterHabits(habitsByPriority, "vital", (h) => h.priority).map((h) => h.id),
+    ).toEqual(["sleep"]);
+    expect(
+      filterHabits(habitsByPriority, "crecimiento", (h) => h.priority).map((h) => h.id),
+    ).toEqual(["english"]);
   });
 
-  it("includes building and regressing habits in the on-the-way filter", () => {
-    expect(filterHabits(habitsByPhase, "building", (h) => h.established).map((h) => h.id)).toEqual([
-      "building",
-      "regressing",
-    ]);
+  it("treats missing priority as enfoque in the enfoque filter", () => {
+    expect(
+      filterHabits(habitsByPriority, "enfoque", (h) => h.priority).map((h) => h.id),
+    ).toEqual(["meditate", "legacy"]);
   });
 
   it("puts habits not checked today first and checked habits last", () => {

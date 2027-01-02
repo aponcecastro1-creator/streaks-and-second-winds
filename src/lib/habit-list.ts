@@ -1,4 +1,6 @@
-export type HabitFilter = "all" | "building" | "established";
+import { normalizeHabitPriority, type HabitPriority } from "./habit-priority";
+
+export type HabitFilter = "all" | HabitPriority;
 
 export interface RectLike {
   left: number;
@@ -12,11 +14,10 @@ const HABIT_ORDER_PREFIX = "balance:habit-order:";
 export function filterHabits<T>(
   habits: readonly T[],
   filter: HabitFilter,
-  isEstablished: (habit: T) => boolean,
+  getPriority: (habit: T) => string | null | undefined,
 ): T[] {
-  return habits.filter(
-    (habit) => filter === "all" || isEstablished(habit) === (filter === "established"),
-  );
+  if (filter === "all") return [...habits];
+  return habits.filter((habit) => normalizeHabitPriority(getPriority(habit)) === filter);
 }
 
 export function sortHabitsForToday<T>(

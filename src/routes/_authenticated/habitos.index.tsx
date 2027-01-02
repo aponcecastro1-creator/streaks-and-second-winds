@@ -1,7 +1,18 @@
 import { Capacitor } from "@capacitor/core";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
-import { Bell, Clock, LayoutGrid, List, Plus, Scale, Trash2 } from "lucide-react";
+import {
+  Bell,
+  Check,
+  Clock,
+  LayoutGrid,
+  List,
+  Plus,
+  Scale,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HabitDetailDialog } from "@/components/habit/HabitDetailModal";
 import { HabitFormDialog } from "@/components/habit/HabitFormDialog";
@@ -9,7 +20,19 @@ import { HabitList } from "@/components/habit/HabitList";
 import { HabitTrashDialog } from "@/components/habit/HabitTrashDialog";
 import { TugTrack } from "@/components/habit/TugTrack";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { computeHabitState } from "@/lib/habit-engine";
+import {
+  HABIT_PRIORITIES,
+  countHabitsByPriority,
+  getHabitPriorityMeta,
+} from "@/lib/habit-priority";
 import {
   applyHabitOrder,
   filterHabits,
@@ -144,19 +167,17 @@ export function HabitsView() {
     const states = Array.from(statesById.values());
     return {
       pending: states.filter((state) => !state.checkedToday).length,
-      established: states.filter((state) => state.phase.key === "established").length,
     };
   }, [statesById]);
 
+  const priorityCounts = useMemo(() => countHabitsByPriority(habits), [habits]);
+
   const visibleHabits = useMemo(
-    () =>
-      filterHabits(
-        orderedHabits,
-        filter,
-        (habit) => statesById.get(habit.id)?.phase.key === "established",
-      ),
-    [orderedHabits, filter, statesById],
+    () => filterHabits(orderedHabits, filter, (habit) => habit.priority),
+    [orderedHabits, filter],
   );
+
+  const activePriority = filter === "all" ? null : getHabitPriorityMeta(filter);
 
   const handleReorder = useCallback(
     (nextVisibleIds: string[]) => {
@@ -189,11 +210,7 @@ export function HabitsView() {
     }
   };
 
-  const filters: { key: HabitFilter; label: string; count: number }[] = [
-    { key: "all", label: "Todos", count: habits.length },
-    { key: "building", label: "En camino", count: habits.length - summary.established },
-    { key: "established", label: "Establecidos", count: summary.established },
-  ];
+  
 
   const toggleCompact = () => {
     const next = !compact;
@@ -313,29 +330,89 @@ export function HabitsView() {
           </div>
         ) : (
           <>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
-              <div
-                role="group"
-                aria-label="Filtrar hábitos"
-                className="grid w-full grid-cols-3 gap-1 rounded-lg border bg-card p-1 sm:w-auto"
-              >
-                {filters.map((item) => (
-                  <Button
-                    key={item.key}
-                    type="button"
-                    variant={filter === item.key ? "secondary" : "ghost"}
-                    size="sm"
-                    className="min-w-0 gap-1 px-1.5 text-xs sm:px-3 sm:text-sm"
-                    aria-pressed={filter === item.key}
-                    onClick={() => setFilter(item.key)}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label="Filtrar hábitos por prioridad"
+                      className={cn(
+                        "h-9 shrink-0 gap-1.5",
+                        activePriority &&
+                          "border-progress/60 bg-progress/10 text-progress hover:bg-progress/15 hover:text-progress",
+                      )}
+                    >
+                      <SlidersHorizontal className="h-4 w-4 shrink-0" />
+                      <span>{activePriority ? activePriority.label : "Filtrar"}</span>
+                      {activePriority && (
+                        <span className="rounded-full bg-progress/20 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+                          {priorityCounts[activePriority.id]}
+                        </span>
+                      )}
+                    </Button>
+                  </DropdownMenuTrigger>
+
+                  <DropdownMenuContent
+                    align="start"
+                    collisionPadding={12}
+                    className="w-60 rounded-xl p-1.5"
                   >
-                    {item.label}{" "}
-                    <span className="font-mono text-muted-foreground">{item.count}</span>
+                    <DropdownMenuItem
+                      onSelect={() => setFilter("all")}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2"
+                    >
+                      <span className="font-medium">Todos</span>
+                      <span className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
+                        {habits.length}
+                        {filter === "all" && <Check className="h-3.5 w-3.5 text-progress" />}
+                      </span>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuSeparator />
+
+                    {HABIT_PRIORITIES.map((option) => {
+                      const active = filter === option.id;
+                      return (
+                        <DropdownMenuItem
+                          key={option.id}
+                          onSelect={() => setFilter(option.id)}
+                          className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium">{option.label}</div>
+                            <div className="truncate text-[11px] text-muted-foreground">
+                              {option.filterDescription}
+                            </div>
+                          </div>
+                          <span className="flex shrink-0 items-center gap-2 font-mono text-xs text-muted-foreground">
+                            {priorityCounts[option.id]}
+                            {active && <Check className="h-3.5 w-3.5 text-progress" />}
+                          </span>
+                        </DropdownMenuItem>
+                      );
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {activePriority && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setFilter("all")}
+                    aria-label="Limpiar filtro"
+                    title="Limpiar filtro"
+                    className="h-8 w-8 shrink-0 rounded-full text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-4 w-4" />
                   </Button>
-                ))}
+                )}
               </div>
 
-              <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
+              <div className="flex shrink-0 items-center gap-2">
                 <Button
                   type="button"
                   variant={compact ? "secondary" : "outline"}
@@ -343,9 +420,12 @@ export function HabitsView() {
                   onClick={toggleCompact}
                   aria-pressed={compact}
                   aria-label={compact ? "Cambiar a vista normal" : "Cambiar a vista compacta"}
+                  className="h-9 px-2.5 sm:px-3"
                 >
                   {compact ? <LayoutGrid /> : <List />}
-                  {compact ? "Vista normal" : "Vista compacta"}
+                  <span className="hidden sm:inline">
+                    {compact ? "Vista normal" : "Vista compacta"}
+                  </span>
                 </Button>
 
                 <HabitTrashDialog
@@ -355,10 +435,10 @@ export function HabitsView() {
                       variant="outline"
                       size="sm"
                       aria-label={trash.length > 0 ? `Papelera (${trash.length})` : "Papelera"}
-                      className="shrink-0 gap-1.5"
+                      className="h-9 shrink-0 gap-1.5 px-2.5 sm:px-3"
                     >
                       <Trash2 className="h-4 w-4 text-muted-foreground" />
-                      <span>Papelera</span>
+                      <span className="hidden sm:inline">Papelera</span>
                       {trash.length > 0 && (
                         <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
                           {trash.length}
@@ -388,15 +468,20 @@ export function HabitsView() {
             ) : (
               <div className="py-12 text-center" role="status">
                 <p className="font-semibold">
-                  {filter === "established"
-                    ? "Aún no hay hábitos establecidos"
-                    : "Todos tus hábitos están establecidos"}
+                  No tienes hábitos en {activePriority?.label ?? "esta categoría"}
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  {filter === "established"
-                    ? "Cada día marcado te acerca a tu Mejor versión."
-                    : "Sigue marcándolos para mantener tu Mejor versión."}
+                  Cambia la prioridad de un hábito o elige otro filtro para ver tu lista.
                 </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFilter("all")}
+                  className="mt-4"
+                >
+                  Ver todos
+                </Button>
               </div>
             )}
           </>

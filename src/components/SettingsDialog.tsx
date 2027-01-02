@@ -10,8 +10,10 @@ import {
   Moon,
   Palette,
   Settings,
+  SlidersHorizontal,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -34,7 +36,17 @@ import {
   type HabitReminderPreferences,
 } from "@/lib/habit-reminders";
 import { HabitIcon } from "@/lib/habit-icons";
-import { habitsQueryOptions } from "@/lib/habits-api";
+import {
+  HABIT_PRIORITIES,
+  countHabitsByPriority,
+  normalizeHabitPriority,
+  type HabitPriority,
+} from "@/lib/habit-priority";
+import {
+  habitsQueryOptions,
+  useUpdateHabitPriority,
+  type HabitWithChecks,
+} from "@/lib/habits-api";
 import {
   NEON_THEMES,
   persistNeonThemeForSession,
@@ -43,7 +55,7 @@ import {
 } from "@/lib/neon-theme";
 import { cn } from "@/lib/utils";
 
-type SettingsView = "menu" | "reminders" | "appearance";
+type SettingsView = "menu" | "reminders" | "appearance" | "priorities";
 
 interface Props {
   userId: string;
@@ -70,8 +82,29 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
 
   const { data: habits = [] } = useQuery({
     ...habitsQueryOptions(),
-    enabled: open && view === "reminders",
+    enabled: open && (view === "menu" || view === "reminders" || view === "priorities"),
   });
+  const updatePriority = useUpdateHabitPriority();
+  const priorityCounts = countHabitsByPriority(habits);
+  const prioritiesSummary =
+    habits.length > 0
+      ? `${priorityCounts.vital} Vital · ${priorityCounts.enfoque} Enfoque · ${priorityCounts.crecimiento} Crec.`
+      : "Organiza tus hábitos en 3 niveles";
+
+  const handleChangePriority = (habit: HabitWithChecks, priority: HabitPriority) => {
+    if (normalizeHabitPriority(habit.priority) === priority) return;
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(10);
+    }
+    updatePriority.mutate(
+      { habit, priority },
+      {
+        onError: () => {
+          toast.error("No se pudo actualizar la clasificación.");
+        },
+      },
+    );
+  };
 
   useEffect(() => {
     if (!open) {
@@ -163,6 +196,27 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
                       Recordatorios
                     </div>
                     <div className="truncate text-xs text-muted-foreground">{remindersSummary}</div>
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setView("priorities")}
+                className="flex w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-2xl border border-border bg-card/60 p-3.5 text-left transition-colors hover:border-foreground/25 hover:bg-card"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/10 text-sky-300">
+                    <SlidersHorizontal className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-foreground">
+                      Clasificación de hábitos
+                    </div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {prioritiesSummary}
+                    </div>
                   </div>
                 </div>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -393,6 +447,100 @@ export function SettingsDialog({ userId, userEmail, userMetadata, onSignOut }: P
                 </div>
               )}
             </div>
+          </>
+        )}
+
+        {view === "priorities" && (
+          <>
+            <DialogHeader className="min-w-0 pr-8 text-left">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setView("menu")}
+                  aria-label="Volver a configuración"
+                  className="-ml-2 h-8 w-8 shrink-0"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+                <DialogTitle className="font-display text-xl">Clasificación de hábitos</DialogTitle>
+              </div>
+              <DialogDescription className="text-left">
+                Cambia la prioridad de cada hábito con un toque. Se guarda al instante.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border/70 bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
+              {HABIT_PRIORITIES.map((option) => (
+                <span key={option.id} className="inline-flex items-center gap-1.5">
+                  <span
+                    className={cn(
+                      "inline-flex h-4 w-4 items-center justify-center rounded border text-[10px] font-bold",
+                      option.badgeClass,
+                    )}
+                  >
+                    {option.shortLabel}
+                  </span>
+                  {option.label}
+                </span>
+              ))}
+            </div>
+
+            {habits.length === 0 ? (
+              <div className="rounded-2xl border border-dashed py-8 text-center text-sm text-muted-foreground">
+                Aún no tienes hábitos creados.
+              </div>
+            ) : (
+              <div className="min-w-0 space-y-2">
+                {habits.map((habit) => {
+                  const current = normalizeHabitPriority(habit.priority);
+                  return (
+                    <div
+                      key={habit.id}
+                      className="flex min-w-0 items-center justify-between gap-2.5 rounded-xl border border-border bg-card/40 px-3 py-2.5"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <HabitIcon
+                          name={habit.icon}
+                          className="h-4 w-4 shrink-0 text-muted-foreground"
+                        />
+                        <span className="truncate text-sm font-medium">{habit.name}</span>
+                      </div>
+
+                      <div
+                        role="radiogroup"
+                        aria-label={`Prioridad de ${habit.name}`}
+                        className="flex shrink-0 items-center gap-1"
+                      >
+                        {HABIT_PRIORITIES.map((option) => {
+                          const active = current === option.id;
+                          return (
+                            <button
+                              key={option.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              aria-label={option.label}
+                              title={option.label}
+                              onClick={() => handleChangePriority(habit, option.id)}
+                              className={cn(
+                                "h-8 w-8 cursor-pointer touch-manipulation rounded-lg border font-mono text-xs font-bold transition-colors",
+                                active
+                                  ? option.activeClass
+                                  : "border-border bg-transparent text-muted-foreground hover:text-foreground",
+                              )}
+                            >
+                              {option.shortLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
 
